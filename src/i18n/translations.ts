@@ -14,6 +14,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'floor',
     group: 'front',
     label: { ru: 'План зала', ky: 'Зал планы' },
+    shortLabel: { ru: 'Зал', ky: 'Зал' },
     icon: 'LayoutGrid',
     searchPlaceholder: { ru: 'Поиск стола или гостя в брони...', ky: 'Стол же конокту издөө...' },
     tabs: [
@@ -27,6 +28,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'pos',
     group: 'front',
     label: { ru: 'Касса и Заказы', ky: 'Касса жана буйрутмалар' },
+    shortLabel: { ru: 'Касса', ky: 'Касса' },
     icon: 'Receipt',
     searchPlaceholder: { ru: 'Умный поиск блюда или кода...', ky: 'Тамакты же кодду тез издөө...' },
     tabs: [
@@ -39,6 +41,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'kitchen',
     group: 'front',
     label: { ru: 'Кухня (KDS)', ky: 'Ашкана (KDS)' },
+    shortLabel: { ru: 'Кухня', ky: 'Ашкана' },
     icon: 'ChefHat',
     searchPlaceholder: { ru: 'Поиск заказа, стола или блюда...', ky: 'Буйрутма, стол же тамак издөө...' },
     tabs: [
@@ -51,6 +54,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'delivery',
     group: 'front',
     label: { ru: 'Доставка', ky: 'Жеткирүү' },
+    shortLabel: { ru: 'Доставка', ky: 'Жеткирүү' },
     icon: 'Bike',
     searchPlaceholder: { ru: 'Поиск адреса, телефона или заказа...', ky: 'Дарек, телефон же буйрутма издөө...' },
     tabs: [
@@ -63,6 +67,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'comms',
     group: 'front',
     label: { ru: 'Чат и обращения', ky: 'Чат жана кайрылуулар' },
+    shortLabel: { ru: 'Чат', ky: 'Чат' },
     icon: 'MessageSquare',
     searchPlaceholder: { ru: 'Поиск в чате смены или сообщениях гостей...', ky: 'Чат же коноктордун каттарын издөө...' },
     tabs: [
@@ -75,6 +80,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'menu',
     group: 'back',
     label: { ru: 'Справочник «Меню»', ky: '«Меню» маалымдамасы' },
+    shortLabel: { ru: 'Меню', ky: 'Меню' },
     icon: 'BookOpen',
     searchPlaceholder: { ru: 'Поиск блюда, кода или модификатора...', ky: 'Тамак, код же кошумча издөө...' },
     tabs: [
@@ -88,6 +94,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'inventory',
     group: 'back',
     label: { ru: 'Склад и техкарты', ky: 'Кампа жана техкарталар' },
+    shortLabel: { ru: 'Склад', ky: 'Кампа' },
     icon: 'Boxes',
     searchPlaceholder: { ru: 'Поиск продукта, техкарты или поставщика...', ky: 'Азык, техкарта же жеткирүүчү издөө...' },
     tabs: [
@@ -101,6 +108,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'guests',
     group: 'back',
     label: { ru: 'Гости и лояльность', ky: 'Коноктор жана лоялдуулук' },
+    shortLabel: { ru: 'Гости', ky: 'Коноктор' },
     icon: 'HeartHandshake',
     searchPlaceholder: { ru: 'Поиск гостя, рассылки или банкета...', ky: 'Конок, жөнөтүү же банкет издөө...' },
     tabs: [
@@ -115,6 +123,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'operations',
     group: 'back',
     label: { ru: 'Операции и авто', ky: 'Операциялар жана авто' },
+    shortLabel: { ru: 'Операции', ky: 'Операциялар' },
     icon: 'SlidersHorizontal',
     searchPlaceholder: { ru: 'Поиск чек-листа, задачи или стандарта...', ky: 'Текшерүү, тапшырма же стандарт издөө...' },
     tabs: [
@@ -128,6 +137,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     id: 'reports',
     group: 'back',
     label: { ru: 'Смены и отчёты', ky: 'Нөөмөт жана отчёттор' },
+    shortLabel: { ru: 'Отчёты', ky: 'Отчёттор' },
     icon: 'BarChart3',
     searchPlaceholder: { ru: 'Поиск по отчётам, сменам или сотрудникам...', ky: 'Отчёт, нөөмөт же кызматкер издөө...' },
     tabs: [
@@ -232,5 +242,18 @@ export const UI = {
     music: { ru: 'Живая музыка', ky: 'Жандуу музыка' },
     delivery: { ru: 'Поставка', ky: 'Жеткирүү' },
     meeting: { ru: 'Планёрка', ky: 'Жыйын' },
+  },
+  mobile: {
+    more: { ru: 'Ещё', ky: 'Дагы' },
+    allModules: { ru: 'Все разделы', ky: 'Бардык бөлүмдөр' },
+    quickSettings: { ru: 'Смена и настройки', ky: 'Нөөмөт жана жөндөөлөр' },
+    installApp: { ru: 'Установить приложение', ky: 'Тиркемени орнотуу' },
+    back: { ru: 'Назад', ky: 'Артка' },
+    menu: { ru: 'Меню', ky: 'Меню' },
+    order: { ru: 'Заказ', ky: 'Буйрутма' },
+    openOrder: { ru: 'Открыть заказ', ky: 'Буйрутманы ачуу' },
+    mapView: { ru: 'Карта', ky: 'Карта' },
+    listView: { ru: 'Список', ky: 'Тизме' },
+    search: { ru: 'Поиск', ky: 'Издөө' },
   },
 };

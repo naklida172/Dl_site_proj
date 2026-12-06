@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, CheckSquare, Plus, Square } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { RestaurantEvent, ShiftTask, SopArticle } from '../../types';
@@ -28,6 +29,7 @@ export const OperationsModule: React.FC = () => {
     notify,
   } = useRestaurant();
 
+  const isMobile = useIsMobile();
   const [taskModal, setTaskModal] = useState(false);
   const [tTitle, setTTitle] = useState('');
   const [tAssignee, setTAssignee] = useState(staff[0]?.name ?? 'Айжан Садыкова');
@@ -132,47 +134,80 @@ export const OperationsModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th style={{ width: 38 }} />
-                <th>{lang === 'ru' ? 'Задача' : 'Тапшырма'}</th>
-                <th>{lang === 'ru' ? 'Ответственный' : 'Жооптуу'}</th>
-                <th>{lang === 'ru' ? 'Приоритет' : 'Артыкчылык'}</th>
-                <th>{lang === 'ru' ? 'Срок' : 'Мөөнөт'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shiftTasks
-                .filter((t) => !q || tx(t.title, lang).toLowerCase().includes(q) || t.assignee.toLowerCase().includes(q))
-                .map((t) => (
-                  <tr key={t.id}>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-icon"
-                        style={{ border: 'none', background: 'transparent' }}
-                        onClick={() => toggleShiftTask(t.id)}
-                      >
-                        {t.done ? <CheckSquare size={16} /> : <Square size={16} />}
-                      </button>
-                    </td>
-                    <td style={{ fontWeight: 500, textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--ink-muted)' : 'var(--ink-primary)' }}>
-                      {tx(t.title, lang)}
-                    </td>
-                    <td>{t.assignee}</td>
-                    <td>
-                      <span className={`pill ${t.priority === 'high' ? 'pill-dark' : ''}`}>
-                        {t.priority === 'high' ? (lang === 'ru' ? 'Высокий' : 'Жогорку') : t.priority === 'medium' ? (lang === 'ru' ? 'Средний' : 'Орточо') : (lang === 'ru' ? 'Низкий' : 'Төмөн')}
-                      </span>
-                    </td>
-                    <td>{t.due}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {shiftTasks
+              .filter((t) => !q || tx(t.title, lang).toLowerCase().includes(q) || t.assignee.toLowerCase().includes(q))
+              .map((t) => (
+                <div key={t.id} className="mobile-record-card">
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                    <button
+                      type="button"
+                      className="btn btn-icon"
+                      style={{ border: 'none', background: 'transparent', width: 28, height: 28, flexShrink: 0 }}
+                      onClick={() => toggleShiftTask(t.id)}
+                    >
+                      {t.done ? <CheckSquare size={18} /> : <Square size={18} />}
+                    </button>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--ink-muted)' : 'var(--ink-primary)' }}>
+                        {tx(t.title, lang)}
+                      </div>
+                      <div className="mobile-record-meta" style={{ marginTop: 6 }}>
+                        <span>{t.assignee}</span>
+                        <span>{t.due}</span>
+                        <span className={`pill ${t.priority === 'high' ? 'pill-dark' : ''}`}>
+                          {t.priority === 'high' ? (lang === 'ru' ? 'Высокий' : 'Жогорку') : t.priority === 'medium' ? (lang === 'ru' ? 'Средний' : 'Орточо') : (lang === 'ru' ? 'Низкий' : 'Төмөн')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 38 }} />
+                  <th>{lang === 'ru' ? 'Задача' : 'Тапшырма'}</th>
+                  <th>{lang === 'ru' ? 'Ответственный' : 'Жооптуу'}</th>
+                  <th>{lang === 'ru' ? 'Приоритет' : 'Артыкчылык'}</th>
+                  <th>{lang === 'ru' ? 'Срок' : 'Мөөнөт'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shiftTasks
+                  .filter((t) => !q || tx(t.title, lang).toLowerCase().includes(q) || t.assignee.toLowerCase().includes(q))
+                  .map((t) => (
+                    <tr key={t.id}>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-icon"
+                          style={{ border: 'none', background: 'transparent' }}
+                          onClick={() => toggleShiftTask(t.id)}
+                        >
+                          {t.done ? <CheckSquare size={16} /> : <Square size={16} />}
+                        </button>
+                      </td>
+                      <td style={{ fontWeight: 500, textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--ink-muted)' : 'var(--ink-primary)' }}>
+                        {tx(t.title, lang)}
+                      </td>
+                      <td>{t.assignee}</td>
+                      <td>
+                        <span className={`pill ${t.priority === 'high' ? 'pill-dark' : ''}`}>
+                          {t.priority === 'high' ? (lang === 'ru' ? 'Высокий' : 'Жогорку') : t.priority === 'medium' ? (lang === 'ru' ? 'Средний' : 'Орточо') : (lang === 'ru' ? 'Низкий' : 'Төмөн')}
+                        </span>
+                      </td>
+                      <td>{t.due}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={taskModal}
@@ -253,16 +288,16 @@ export const OperationsModule: React.FC = () => {
 
         <div className="cal-split">
           <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', background: 'var(--bg-surface-soft)', borderBottom: '1px solid var(--border)' }}>
+            <div className="cal-grid" style={{ background: 'var(--bg-surface-soft)', borderBottom: '1px solid var(--border)' }}>
               {weekdays.map((wd) => (
-                <div key={wd} style={{ padding: '8px', textAlign: 'center', fontWeight: 600, fontSize: 12, color: 'var(--ink-secondary)' }}>
+                <div key={wd} style={{ padding: '8px 4px', textAlign: 'center', fontWeight: 600, fontSize: 12, color: 'var(--ink-secondary)' }}>
                   {wd}
                 </div>
               ))}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}>
+            <div className="cal-grid">
               {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={`e-${idx}`} style={{ minHeight: 80, borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)', background: 'var(--bg-surface-soft)' }} />
+                <div key={`e-${idx}`} className="cal-cell" style={{ background: 'var(--bg-surface-soft)', cursor: 'default' }} />
               ))}
               {daysInMonth.map((day) => {
                 const evs = restEvents.filter((e) => e.day === day);
@@ -271,19 +306,10 @@ export const OperationsModule: React.FC = () => {
                   <button
                     key={day}
                     type="button"
+                    className="cal-cell"
                     onClick={() => setSelectedDay(day)}
                     style={{
-                      minHeight: 80,
-                      padding: 6,
-                      border: 'none',
-                      borderRight: '1px solid var(--border)',
-                      borderBottom: '1px solid var(--border)',
                       background: isSel ? 'var(--bg-well)' : 'var(--bg-surface)',
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
                     }}
                   >
                     <span
@@ -303,10 +329,17 @@ export const OperationsModule: React.FC = () => {
                       {day}
                     </span>
                     {evs.slice(0, 2).map((ev) => (
-                      <div key={ev.id} style={{ fontSize: 11, padding: '2px 5px', borderRadius: 4, background: 'var(--pill-bg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div key={ev.id} className="cal-event-chip" style={{ fontSize: 11, padding: '2px 5px', borderRadius: 4, background: 'var(--pill-bg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                         {ev.time} {tx(ev.title, lang)}
                       </div>
                     ))}
+                    {evs.length > 0 && (
+                      <div className="cal-event-dots">
+                        {evs.slice(0, 3).map((ev) => (
+                          <span key={ev.id} className="cal-dot" />
+                        ))}
+                      </div>
+                    )}
                   </button>
                 );
               })}

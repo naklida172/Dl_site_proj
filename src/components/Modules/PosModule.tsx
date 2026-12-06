@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRightLeft, CreditCard, Flame, Minus, Plus, Printer, RotateCcw, Split, Trash2, Users } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { STATION_NAMES, UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { CourseNumber, LText, MenuDish, PaymentMethod } from '../../types';
@@ -33,6 +34,9 @@ export const PosModule: React.FC = () => {
     voidClosedCheck,
     notify,
   } = useRestaurant();
+
+  const isMobile = useIsMobile();
+  const [mobilePane, setMobilePane] = useState<'menu' | 'ticket'>('menu');
 
   const [catFilter, setCatFilter] = useState<string>('all');
   const [guestSeatFilter, setGuestSeatFilter] = useState<number>(1);
@@ -91,67 +95,118 @@ export const PosModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>№</th>
-                <th>{tx(UI.common.table, lang)}</th>
-                <th>{tx(UI.common.waiter, lang)}</th>
-                <th>{lang === 'ru' ? 'Открыт' : 'Ачылды'}</th>
-                <th>{lang === 'ru' ? 'Позиций' : 'Тамактар'}</th>
-                <th>{tx(UI.common.sum, lang)}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-                <th>{tx(UI.common.actions, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredOrders.map((o) => {
-                const { total } = calcOrderTotals(o);
-                const unsentCount = o.items.filter((i) => !i.sentToKitchen).length;
-                return (
-                  <tr key={o.id}>
-                    <td><strong>{o.orderNumber}</strong></td>
-                    <td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filteredOrders.map((o) => {
+              const { total } = calcOrderTotals(o);
+              const unsentCount = o.items.filter((i) => !i.sentToKitchen).length;
+              return (
+                <div key={o.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 14 }}>{o.orderNumber}</strong>
                       <span className="pill">
                         {o.tableNumber ? `${tx(UI.common.table, lang)} ${o.tableNumber}` : (lang === 'ru' ? 'Быстрый чек' : 'Тез чек')}
                       </span>
-                    </td>
-                    <td>{o.waiter}</td>
-                    <td>{o.openedAt}</td>
-                    <td>{o.items.reduce((a, b) => a + b.qty, 0)}</td>
-                    <td style={{ fontWeight: 700 }}>{formatSom(total)}</td>
-                    <td>
-                      <span className={`pill ${o.precheckRequested ? 'pill-dark' : 'pill-mid'}`}>
-                        {o.precheckRequested
-                          ? tx(UI.tableStatus.precheck, lang)
-                          : unsentCount > 0
-                          ? lang === 'ru'
-                            ? `Не отправлено: ${unsentCount}`
-                            : `Жөнөтүлбөдү: ${unsentCount}`
-                          : lang === 'ru'
-                          ? 'На кухне'
-                          : 'Ашканада'}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          setSelectedOrderId(o.id);
-                          setActiveTab('terminal');
-                        }}
-                      >
-                        {lang === 'ru' ? 'Открыть' : 'Ачуу'}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                    <span className={`pill ${o.precheckRequested ? 'pill-dark' : 'pill-mid'}`}>
+                      {o.precheckRequested
+                        ? tx(UI.tableStatus.precheck, lang)
+                        : unsentCount > 0
+                        ? lang === 'ru'
+                          ? `Не отправлено: ${unsentCount}`
+                          : `Жөнөтүлбөдү: ${unsentCount}`
+                        : lang === 'ru'
+                        ? 'На кухне'
+                        : 'Ашканада'}
+                    </span>
+                  </div>
+                  <div className="mobile-record-meta">
+                    <span>{o.waiter}</span>
+                    <span>{o.openedAt}</span>
+                    <span>{o.items.reduce((a, b) => a + b.qty, 0)} {lang === 'ru' ? 'поз.' : 'тамак'}</span>
+                  </div>
+                  <div className="mobile-record-foot">
+                    <strong style={{ fontSize: 15 }}>{formatSom(total)}</strong>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        setSelectedOrderId(o.id);
+                        setActiveTab('terminal');
+                        setMobilePane('ticket');
+                      }}
+                    >
+                      {lang === 'ru' ? 'Открыть' : 'Ачуу'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>№</th>
+                  <th>{tx(UI.common.table, lang)}</th>
+                  <th>{tx(UI.common.waiter, lang)}</th>
+                  <th>{lang === 'ru' ? 'Открыт' : 'Ачылды'}</th>
+                  <th>{lang === 'ru' ? 'Позиций' : 'Тамактар'}</th>
+                  <th>{tx(UI.common.sum, lang)}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
+                  <th>{tx(UI.common.actions, lang)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredOrders.map((o) => {
+                  const { total } = calcOrderTotals(o);
+                  const unsentCount = o.items.filter((i) => !i.sentToKitchen).length;
+                  return (
+                    <tr key={o.id}>
+                      <td><strong>{o.orderNumber}</strong></td>
+                      <td>
+                        <span className="pill">
+                          {o.tableNumber ? `${tx(UI.common.table, lang)} ${o.tableNumber}` : (lang === 'ru' ? 'Быстрый чек' : 'Тез чек')}
+                        </span>
+                      </td>
+                      <td>{o.waiter}</td>
+                      <td>{o.openedAt}</td>
+                      <td>{o.items.reduce((a, b) => a + b.qty, 0)}</td>
+                      <td style={{ fontWeight: 700 }}>{formatSom(total)}</td>
+                      <td>
+                        <span className={`pill ${o.precheckRequested ? 'pill-dark' : 'pill-mid'}`}>
+                          {o.precheckRequested
+                            ? tx(UI.tableStatus.precheck, lang)
+                            : unsentCount > 0
+                            ? lang === 'ru'
+                              ? `Не отправлено: ${unsentCount}`
+                              : `Жөнөтүлбөдү: ${unsentCount}`
+                            : lang === 'ru'
+                            ? 'На кухне'
+                            : 'Ашканада'}
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setSelectedOrderId(o.id);
+                            setActiveTab('terminal');
+                          }}
+                        >
+                          {lang === 'ru' ? 'Открыть' : 'Ачуу'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   }
@@ -168,60 +223,105 @@ export const PosModule: React.FC = () => {
             {lang === 'ru' ? 'Архив фискальных чеков смены' : 'Нөөмөттүн жабылган чектери'} ({filteredChecks.length})
           </strong>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Чек №' : 'Чек №'}</th>
-                <th>{lang === 'ru' ? 'Заказ' : 'Буйрутма'}</th>
-                <th>{tx(UI.common.table, lang)}</th>
-                <th>{tx(UI.common.waiter, lang)}</th>
-                <th>{lang === 'ru' ? 'Закрыт' : 'Жабылды'}</th>
-                <th>{lang === 'ru' ? 'Оплата' : 'Төлөм'}</th>
-                <th>{tx(UI.common.sum, lang)}</th>
-                <th>{tx(UI.common.actions, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredChecks.map((c) => (
-                <tr key={c.id}>
-                  <td><strong>{c.checkNumber}</strong></td>
-                  <td>{c.orderNumber}</td>
-                  <td>{tx(c.tableLabel, lang)}</td>
-                  <td>{c.waiter}</td>
-                  <td>{c.closedAt}</td>
-                  <td>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      {c.payments.map((p, idx) => (
-                        <span key={idx} className="pill">
-                          {tx(UI.paymentMethods[p.method], lang)}: {formatSom(p.amount)}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td style={{ fontWeight: 700, textDecoration: c.refunded ? 'line-through' : 'none' }}>{formatSom(c.total)}</td>
-                  <td>
-                    {c.refunded ? (
-                      <span className="pill pill-dark">{lang === 'ru' ? 'Возврат' : 'Кайтарылды'}</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          voidClosedCheck(c.id);
-                          notify(lang === 'ru' ? `Выполнен возврат чека ${c.checkNumber}` : `${c.checkNumber} чеги кайтарылды`);
-                        }}
-                      >
-                        <RotateCcw size={12} />
-                        {lang === 'ru' ? 'Возврат' : 'Кайтаруу'}
-                      </button>
-                    )}
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filteredChecks.map((c) => (
+              <div key={c.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div>
+                    <strong style={{ fontSize: 14 }}>{c.checkNumber}</strong>
+                    <span style={{ fontSize: 12, color: 'var(--ink-muted)', marginLeft: 6 }}>{c.orderNumber}</span>
+                  </div>
+                  <span className="pill">{tx(c.tableLabel, lang)}</span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{c.waiter}</span>
+                  <span>{c.closedAt}</span>
+                </div>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {c.payments.map((p, idx) => (
+                    <span key={idx} className="pill">
+                      {tx(UI.paymentMethods[p.method], lang)}: {formatSom(p.amount)}
+                    </span>
+                  ))}
+                </div>
+                <div className="mobile-record-foot">
+                  <strong style={{ fontSize: 15, textDecoration: c.refunded ? 'line-through' : 'none' }}>{formatSom(c.total)}</strong>
+                  {c.refunded ? (
+                    <span className="pill pill-dark">{lang === 'ru' ? 'Возврат' : 'Кайтарылды'}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        voidClosedCheck(c.id);
+                        notify(lang === 'ru' ? `Выполнен возврат чека ${c.checkNumber}` : `${c.checkNumber} чеги кайтарылды`);
+                      }}
+                    >
+                      <RotateCcw size={12} />
+                      {lang === 'ru' ? 'Возврат' : 'Кайтаруу'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Чек №' : 'Чек №'}</th>
+                  <th>{lang === 'ru' ? 'Заказ' : 'Буйрутма'}</th>
+                  <th>{tx(UI.common.table, lang)}</th>
+                  <th>{tx(UI.common.waiter, lang)}</th>
+                  <th>{lang === 'ru' ? 'Закрыт' : 'Жабылды'}</th>
+                  <th>{lang === 'ru' ? 'Оплата' : 'Төлөм'}</th>
+                  <th>{tx(UI.common.sum, lang)}</th>
+                  <th>{tx(UI.common.actions, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filteredChecks.map((c) => (
+                  <tr key={c.id}>
+                    <td><strong>{c.checkNumber}</strong></td>
+                    <td>{c.orderNumber}</td>
+                    <td>{tx(c.tableLabel, lang)}</td>
+                    <td>{c.waiter}</td>
+                    <td>{c.closedAt}</td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                        {c.payments.map((p, idx) => (
+                          <span key={idx} className="pill">
+                            {tx(UI.paymentMethods[p.method], lang)}: {formatSom(p.amount)}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td style={{ fontWeight: 700, textDecoration: c.refunded ? 'line-through' : 'none' }}>{formatSom(c.total)}</td>
+                    <td>
+                      {c.refunded ? (
+                        <span className="pill pill-dark">{lang === 'ru' ? 'Возврат' : 'Кайтарылды'}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            voidClosedCheck(c.id);
+                            notify(lang === 'ru' ? `Выполнен возврат чека ${c.checkNumber}` : `${c.checkNumber} чеги кайтарылды`);
+                          }}
+                        >
+                          <RotateCcw size={12} />
+                          {lang === 'ru' ? 'Возврат' : 'Кайтаруу'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   }
@@ -304,11 +404,293 @@ export const PosModule: React.FC = () => {
     notify(lang === 'ru' ? `Чек закрыт на сумму ${formatSom(total)}` : `Чек ${formatSom(total)} суммасына жабылды`);
   };
 
+  const itemsCount = activeOrder ? activeOrder.items.reduce((a, b) => a + b.qty, 0) : 0;
+
+  const renderTicketCard = () => {
+    if (!activeOrder) return null;
+    return (
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>
+              {activeOrder.tableNumber
+                ? `${tx(UI.common.table, lang)} ${activeOrder.tableNumber} · ${activeOrder.orderNumber}`
+                : `${lang === 'ru' ? 'Быстрый чек' : 'Тез чек'} · ${activeOrder.orderNumber}`}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+              {activeOrder.waiter} · {lang === 'ru' ? 'Открыт в' : 'Ачылды'} {activeOrder.openedAt}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-icon"
+              title={lang === 'ru' ? 'Перенести на другой стол' : 'Башка столго которуу'}
+              onClick={() => {
+                setTargetTableId(freeTables[0]?.id ?? '');
+                setTransferOpen(true);
+              }}
+            >
+              <ArrowRightLeft size={13} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-icon"
+              title={lang === 'ru' ? 'Разбить по гостям' : 'Конокторго бөлүү'}
+              onClick={() => setSplitOpen(true)}
+            >
+              <Split size={13} />
+            </button>
+          </div>
+        </div>
+
+        {/* Guest seat & Course selectors */}
+        <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', background: 'var(--bg-surface-soft)', display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+            <Users size={13} style={{ color: 'var(--ink-muted)' }} />
+            {Array.from({ length: maxSeats }, (_, i) => i + 1).map((seat) => (
+              <button
+                key={seat}
+                type="button"
+                className={`btn btn-sm ${guestSeatFilter === seat ? 'btn-primary' : ''}`}
+                style={{ height: 24, minHeight: 24, padding: '0 8px' }}
+                onClick={() => setGuestSeatFilter(seat)}
+              >
+                Г{seat}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ height: 24, minHeight: 24, padding: '0 7px' }}
+              onClick={() => setMaxSeats((s) => Math.min(8, s + 1))}
+            >
+              +
+            </button>
+          </div>
+
+          <div className="seg-control">
+            {([1, 2, 3] as CourseNumber[]).map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`seg-btn ${course === c ? 'active' : ''}`}
+                style={{ padding: '3px 7px', fontSize: 11 }}
+                onClick={() => setCourse(c)}
+              >
+                {c === 3 ? (lang === 'ru' ? 'Десерт' : 'Десерт') : `${c} ${lang === 'ru' ? 'курс' : 'курс'}`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Order Items List */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8, minHeight: isMobile ? 160 : 240 }}>
+          {activeOrder.items.length === 0 ? (
+            <div className="empty-state" style={{ margin: 'auto 0' }}>
+              {isMobile
+                ? (lang === 'ru' ? 'Выберите блюда во вкладке «Меню»' : '«Меню» бөлүмүнөн тамак тандаңыз')
+                : (lang === 'ru' ? 'Выберите блюда из меню справа' : 'Оң жактан менюдан тамак тандаңыз')}
+            </div>
+          ) : (
+            activeOrder.items.map((item) => {
+              const unitFull = item.unitPrice + item.modifiers.reduce((ms, m) => ms + m.priceDelta, 0);
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: item.sentToKitchen ? 'var(--bg-surface)' : 'var(--bg-surface-soft)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600 }}>
+                        {tx(item.name, lang)}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--ink-muted)', display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                        <span>Г{item.guestSeat}</span>
+                        <span>· {item.course} к.</span>
+                        <span>· {item.sentToKitchen ? (lang === 'ru' ? 'Отправлено' : 'Жөнөтүлдү') : (lang === 'ru' ? 'Новое' : 'Жаңы')}</span>
+                      </div>
+                      {item.modifiers.length > 0 && (
+                        <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 3 }}>
+                          + {item.modifiers.map((m) => tx(m.name, lang)).join(', ')}
+                        </div>
+                      )}
+                      {item.note && (
+                        <div style={{ fontSize: 11.5, fontStyle: 'italic', color: 'var(--ink-secondary)' }}>«{item.note}»</div>
+                      )}
+                    </div>
+                    <strong style={{ whiteSpace: 'nowrap' }}>{formatSom(unitFull * item.qty)}</strong>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <button type="button" className="btn btn-sm btn-icon" onClick={() => updateOrderItemQty(activeOrder.id, item.id, -1)}>
+                        <Minus size={12} />
+                      </button>
+                      <span style={{ minWidth: 22, textAlign: 'center', fontWeight: 600 }}>{item.qty}</span>
+                      <button type="button" className="btn btn-sm btn-icon" onClick={() => updateOrderItemQty(activeOrder.id, item.id, 1)}>
+                        <Plus size={12} />
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <select
+                        className="select"
+                        style={{ height: 28, minHeight: 28, fontSize: 12, padding: '0 6px', width: 82 }}
+                        value={item.guestSeat}
+                        onChange={(e) => moveOrderItemToGuest(activeOrder.id, item.id, Number(e.target.value))}
+                      >
+                        {Array.from({ length: maxSeats }, (_, i) => i + 1).map((s) => (
+                          <option key={s} value={s}>{lang === 'ru' ? `Гость ${s}` : `Конок ${s}`}</option>
+                        ))}
+                      </select>
+                      <button type="button" className="btn btn-sm btn-icon" onClick={() => removeOrderItem(activeOrder.id, item.id)}>
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Discount, Totals & Action Buttons */}
+        <div style={{ padding: 12, borderTop: '1px solid var(--border)', background: 'var(--bg-surface-soft)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <select
+            className="select"
+            style={{ height: 34, minHeight: 34, fontSize: 13 }}
+            value={activeOrder.discountId ?? ''}
+            onChange={(e) => applyOrderDiscount(activeOrder.id, e.target.value || undefined)}
+          >
+            <option value="">{lang === 'ru' ? 'Без скидки / наценки' : 'Арзандатуу жок'}</option>
+            {discounts.filter((d) => d.active).map((d) => (
+              <option key={d.id} value={d.id}>{tx(d.name, lang)}</option>
+            ))}
+          </select>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)' }}>
+            <span>{lang === 'ru' ? 'Подытог' : 'Аралык жыйынтык'}</span>
+            <span>{formatSom(subtotal)}</span>
+          </div>
+          {discountAmt !== 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)' }}>
+              <span>{discountAmt > 0 ? (lang === 'ru' ? 'Скидка' : 'Арзандатуу') : (lang === 'ru' ? 'Надбавка' : 'Кошумча')}</span>
+              <span>{discountAmt > 0 ? `-${formatSom(discountAmt)}` : `+${formatSom(Math.abs(discountAmt))}`}</span>
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 17, fontWeight: 700, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
+            <span>{lang === 'ru' ? 'Итого к оплате' : 'Төлөм суммасы'}</span>
+            <span>{formatSom(total)}</span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            <button
+              type="button"
+              className="btn"
+              disabled={unsentCount === 0}
+              onClick={() => {
+                sendOrderToKitchen(activeOrder.id);
+                notify(lang === 'ru' ? 'Сервис-печать отправлена на кухню (KDS)' : 'Буйрутма ашканага (KDS) жөнөтүлдү');
+              }}
+            >
+              <Flame size={14} />
+              {lang === 'ru' ? `На кухню (${unsentCount})` : `Ашканага (${unsentCount})`}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={activeOrder.items.length === 0}
+              onClick={() => {
+                requestPrecheck(activeOrder.id);
+                notify(lang === 'ru' ? 'Пречек распечатан' : 'Алдын ала эсеп чыгарылды');
+              }}
+            >
+              <Printer size={14} />
+              {lang === 'ru' ? 'Пречек' : 'Пречек'}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={activeOrder.items.length === 0}
+            onClick={() => {
+              setCashTendered(String(total));
+              setPayOpen(true);
+            }}
+          >
+            <CreditCard size={15} />
+            {lang === 'ru' ? `Оплата · ${formatSom(total)}` : `Төлөө · ${formatSom(total)}`}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderMenuPane = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className={isMobile ? 'hscroll-strip' : ''} style={isMobile ? undefined : { display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className={`subnav-pill ${catFilter === 'all' ? 'active' : ''}`}
+          style={{ border: '1px solid var(--border)' }}
+          onClick={() => setCatFilter('all')}
+        >
+          {tx(UI.common.all, lang)}
+        </button>
+        {categories.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            className={`subnav-pill ${catFilter === cat.id ? 'active' : ''}`}
+            style={{ border: '1px solid var(--border)' }}
+            onClick={() => setCatFilter(cat.id)}
+          >
+            {tx(cat.name, lang)}
+          </button>
+        ))}
+      </div>
+
+      <div className="pos-menu-grid">
+        {visibleDishes.map((dish) => (
+          <button
+            key={dish.id}
+            type="button"
+            disabled={dish.stopListed}
+            className={`dish-tile ${dish.stopListed ? 'stopped' : ''}`}
+            onClick={() => handleDishClick(dish)}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 600 }}>#{dish.code}</span>
+              {dish.stopListed ? (
+                <span className="pill pill-dark">{lang === 'ru' ? 'Стоп' : 'Стоп'}</span>
+              ) : dish.remainingLimit !== undefined ? (
+                <span className="pill">{dish.remainingLimit} {lang === 'ru' ? 'ост.' : 'калды'}</span>
+              ) : dish.modifierGroupIds.length > 0 ? (
+                <span className="pill pill-outline">+ {lang === 'ru' ? 'мод.' : 'кош.'}</span>
+              ) : null}
+            </div>
+            <div style={{ fontWeight: 600, fontSize: 13 }}>{tx(dish.name, lang)}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
+              <strong style={{ fontSize: 14 }}>{formatSom(dish.price)}</strong>
+              <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{tx(STATION_NAMES[dish.stationId], lang)}</span>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div>
       {/* Order Switcher Strip */}
       <div className="toolbar-row">
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className={isMobile ? 'hscroll-strip' : ''} style={isMobile ? undefined : { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           {orders.map((o) => (
             <button
               key={o.id}
@@ -330,280 +712,131 @@ export const PosModule: React.FC = () => {
         <div className="empty-state">
           {lang === 'ru' ? 'Нет открытых заказов. Откройте стол на плане зала или создайте быстрый заказ.' : 'Ачык буйрутма жок. Зал планынан стол ачыңыз же тез буйрутма түзүңүз.'}
         </div>
+      ) : isMobile ? (
+        <div>
+          <div className="seg-control pos-mobile-tabs">
+            <button
+              type="button"
+              className={`seg-btn ${mobilePane === 'menu' ? 'active' : ''}`}
+              onClick={() => setMobilePane('menu')}
+            >
+              {tx(UI.mobile.menu, lang)}
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${mobilePane === 'ticket' ? 'active' : ''}`}
+              onClick={() => setMobilePane('ticket')}
+            >
+              {tx(UI.mobile.order, lang)} ({itemsCount}) · {formatSom(total)}
+            </button>
+          </div>
+
+          {mobilePane === 'menu' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="card pos-mobile-context">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <strong style={{ fontSize: 13.5 }}>
+                    {activeOrder.tableNumber
+                      ? `${tx(UI.common.table, lang)} ${activeOrder.tableNumber} · ${activeOrder.orderNumber}`
+                      : `${lang === 'ru' ? 'Быстрый чек' : 'Тез чек'} · ${activeOrder.orderNumber}`}
+                  </strong>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-icon"
+                      title={lang === 'ru' ? 'Перенести на другой стол' : 'Башка столго которуу'}
+                      onClick={() => {
+                        setTargetTableId(freeTables[0]?.id ?? '');
+                        setTransferOpen(true);
+                      }}
+                    >
+                      <ArrowRightLeft size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-icon"
+                      title={lang === 'ru' ? 'Разбить по гостям' : 'Конокторго бөлүү'}
+                      onClick={() => setSplitOpen(true)}
+                    >
+                      <Split size={13} />
+                    </button>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <Users size={13} style={{ color: 'var(--ink-muted)' }} />
+                    {Array.from({ length: maxSeats }, (_, i) => i + 1).map((seat) => (
+                      <button
+                        key={seat}
+                        type="button"
+                        className={`btn btn-sm ${guestSeatFilter === seat ? 'btn-primary' : ''}`}
+                        style={{ height: 24, minHeight: 24, padding: '0 8px' }}
+                        onClick={() => setGuestSeatFilter(seat)}
+                      >
+                        Г{seat}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ height: 24, minHeight: 24, padding: '0 7px' }}
+                      onClick={() => setMaxSeats((s) => Math.min(8, s + 1))}
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <div className="seg-control">
+                    {([1, 2, 3] as CourseNumber[]).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`seg-btn ${course === c ? 'active' : ''}`}
+                        style={{ padding: '3px 7px', fontSize: 11 }}
+                        onClick={() => setCourse(c)}
+                      >
+                        {c === 3 ? (lang === 'ru' ? 'Десерт' : 'Десерт') : `${c} к.`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {renderMenuPane()}
+
+              {activeOrder.items.length > 0 && (
+                <div className="pos-mobile-sticky-bar">
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>
+                      {itemsCount} {lang === 'ru' ? 'поз.' : 'тамак'} · {formatSom(total)}
+                    </div>
+                    {unsentCount > 0 && (
+                      <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                        {lang === 'ru' ? `Не отправлено на кухню: ${unsentCount}` : `Ашканага жөнөтүлө элек: ${unsentCount}`}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => setMobilePane('ticket')}
+                  >
+                    {lang === 'ru' ? 'К заказу →' : 'Буйрутмага →'}
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            renderTicketCard()
+          )}
+        </div>
       ) : (
         <div className="pos-layout">
           {/* Left Pane: Live Order Ticket */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>
-                  {activeOrder.tableNumber
-                    ? `${tx(UI.common.table, lang)} ${activeOrder.tableNumber} · ${activeOrder.orderNumber}`
-                    : `${lang === 'ru' ? 'Быстрый чек' : 'Тез чек'} · ${activeOrder.orderNumber}`}
-                </div>
-                <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                  {activeOrder.waiter} · {lang === 'ru' ? 'Открыт в' : 'Ачылды'} {activeOrder.openedAt}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 4 }}>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-icon"
-                  title={lang === 'ru' ? 'Перенести на другой стол' : 'Башка столго которуу'}
-                  onClick={() => {
-                    setTargetTableId(freeTables[0]?.id ?? '');
-                    setTransferOpen(true);
-                  }}
-                >
-                  <ArrowRightLeft size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-icon"
-                  title={lang === 'ru' ? 'Разбить по гостям' : 'Конокторго бөлүү'}
-                  onClick={() => setSplitOpen(true)}
-                >
-                  <Split size={13} />
-                </button>
-              </div>
-            </div>
-
-            {/* Guest seat & Course selectors */}
-            <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', background: 'var(--bg-surface-soft)', display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                <Users size={13} style={{ color: 'var(--ink-muted)' }} />
-                {Array.from({ length: maxSeats }, (_, i) => i + 1).map((seat) => (
-                  <button
-                    key={seat}
-                    type="button"
-                    className={`btn btn-sm ${guestSeatFilter === seat ? 'btn-primary' : ''}`}
-                    style={{ height: 24, padding: '0 8px' }}
-                    onClick={() => setGuestSeatFilter(seat)}
-                  >
-                    Г{seat}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  style={{ height: 24, padding: '0 7px' }}
-                  onClick={() => setMaxSeats((s) => Math.min(8, s + 1))}
-                >
-                  +
-                </button>
-              </div>
-
-              <div className="seg-control">
-                {([1, 2, 3] as CourseNumber[]).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={`seg-btn ${course === c ? 'active' : ''}`}
-                    style={{ padding: '3px 7px', fontSize: 11 }}
-                    onClick={() => setCourse(c)}
-                  >
-                    {c === 3 ? (lang === 'ru' ? 'Десерт' : 'Десерт') : `${c} ${lang === 'ru' ? 'курс' : 'курс'}`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Order Items List */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8, minHeight: 240 }}>
-              {activeOrder.items.length === 0 ? (
-                <div className="empty-state" style={{ margin: 'auto 0' }}>
-                  {lang === 'ru' ? 'Выберите блюда из меню справа' : 'Оң жактан менюдан тамак тандаңыз'}
-                </div>
-              ) : (
-                activeOrder.items.map((item) => {
-                  const unitFull = item.unitPrice + item.modifiers.reduce((ms, m) => ms + m.priceDelta, 0);
-                  return (
-                    <div
-                      key={item.id}
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: 8,
-                        border: '1px solid var(--border)',
-                        background: item.sentToKitchen ? 'var(--bg-surface)' : 'var(--bg-surface-soft)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 600 }}>
-                            {tx(item.name, lang)}
-                          </div>
-                          <div style={{ fontSize: 11, color: 'var(--ink-muted)', display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
-                            <span>Г{item.guestSeat}</span>
-                            <span>· {item.course} к.</span>
-                            <span>· {item.sentToKitchen ? (lang === 'ru' ? 'Отправлено' : 'Жөнөтүлдү') : (lang === 'ru' ? 'Новое' : 'Жаңы')}</span>
-                          </div>
-                          {item.modifiers.length > 0 && (
-                            <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 3 }}>
-                              + {item.modifiers.map((m) => tx(m.name, lang)).join(', ')}
-                            </div>
-                          )}
-                          {item.note && (
-                            <div style={{ fontSize: 11.5, fontStyle: 'italic', color: 'var(--ink-secondary)' }}>«{item.note}»</div>
-                          )}
-                        </div>
-                        <strong style={{ whiteSpace: 'nowrap' }}>{formatSom(unitFull * item.qty)}</strong>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <button type="button" className="btn btn-sm btn-icon" onClick={() => updateOrderItemQty(activeOrder.id, item.id, -1)}>
-                            <Minus size={12} />
-                          </button>
-                          <span style={{ minWidth: 22, textAlign: 'center', fontWeight: 600 }}>{item.qty}</span>
-                          <button type="button" className="btn btn-sm btn-icon" onClick={() => updateOrderItemQty(activeOrder.id, item.id, 1)}>
-                            <Plus size={12} />
-                          </button>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <select
-                            className="select"
-                            style={{ height: 26, fontSize: 11, padding: '0 6px', width: 72 }}
-                            value={item.guestSeat}
-                            onChange={(e) => moveOrderItemToGuest(activeOrder.id, item.id, Number(e.target.value))}
-                          >
-                            {Array.from({ length: maxSeats }, (_, i) => i + 1).map((s) => (
-                              <option key={s} value={s}>{lang === 'ru' ? `Гость ${s}` : `Конок ${s}`}</option>
-                            ))}
-                          </select>
-                          <button type="button" className="btn btn-sm btn-icon" onClick={() => removeOrderItem(activeOrder.id, item.id)}>
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Discount, Totals & Action Buttons */}
-            <div style={{ padding: 12, borderTop: '1px solid var(--border)', background: 'var(--bg-surface-soft)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <select
-                className="select"
-                style={{ height: 32, fontSize: 12 }}
-                value={activeOrder.discountId ?? ''}
-                onChange={(e) => applyOrderDiscount(activeOrder.id, e.target.value || undefined)}
-              >
-                <option value="">{lang === 'ru' ? 'Без скидки / наценки' : 'Арзандатуу жок'}</option>
-                {discounts.filter((d) => d.active).map((d) => (
-                  <option key={d.id} value={d.id}>{tx(d.name, lang)}</option>
-                ))}
-              </select>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)' }}>
-                <span>{lang === 'ru' ? 'Подытог' : 'Аралык жыйынтык'}</span>
-                <span>{formatSom(subtotal)}</span>
-              </div>
-              {discountAmt !== 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)' }}>
-                  <span>{discountAmt > 0 ? (lang === 'ru' ? 'Скидка' : 'Арзандатуу') : (lang === 'ru' ? 'Надбавка' : 'Кошумча')}</span>
-                  <span>{discountAmt > 0 ? `-${formatSom(discountAmt)}` : `+${formatSom(Math.abs(discountAmt))}`}</span>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 17, fontWeight: 700, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
-                <span>{lang === 'ru' ? 'Итого к оплате' : 'Төлөм суммасы'}</span>
-                <span>{formatSom(total)}</span>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={unsentCount === 0}
-                  onClick={() => {
-                    sendOrderToKitchen(activeOrder.id);
-                    notify(lang === 'ru' ? 'Сервис-печать отправлена на кухню (KDS)' : 'Буйрутма ашканага (KDS) жөнөтүлдү');
-                  }}
-                >
-                  <Flame size={14} />
-                  {lang === 'ru' ? `На кухню (${unsentCount})` : `Ашканага (${unsentCount})`}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={activeOrder.items.length === 0}
-                  onClick={() => {
-                    requestPrecheck(activeOrder.id);
-                    notify(lang === 'ru' ? 'Пречек распечатан' : 'Алдын ала эсеп чыгарылды');
-                  }}
-                >
-                  <Printer size={14} />
-                  {lang === 'ru' ? 'Пречек' : 'Пречек'}
-                </button>
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={activeOrder.items.length === 0}
-                onClick={() => {
-                  setCashTendered(String(total));
-                  setPayOpen(true);
-                }}
-              >
-                <CreditCard size={15} />
-                {lang === 'ru' ? `Оплата · ${formatSom(total)}` : `Төлөө · ${formatSom(total)}`}
-              </button>
-            </div>
-          </div>
+          {renderTicketCard()}
 
           {/* Right Pane: Touch Menu Grid */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className={`subnav-pill ${catFilter === 'all' ? 'active' : ''}`}
-                style={{ border: '1px solid var(--border)' }}
-                onClick={() => setCatFilter('all')}
-              >
-                {tx(UI.common.all, lang)}
-              </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`subnav-pill ${catFilter === cat.id ? 'active' : ''}`}
-                  style={{ border: '1px solid var(--border)' }}
-                  onClick={() => setCatFilter(cat.id)}
-                >
-                  {tx(cat.name, lang)}
-                </button>
-              ))}
-            </div>
-
-            <div className="pos-menu-grid">
-              {visibleDishes.map((dish) => (
-                <button
-                  key={dish.id}
-                  type="button"
-                  disabled={dish.stopListed}
-                  className={`dish-tile ${dish.stopListed ? 'stopped' : ''}`}
-                  onClick={() => handleDishClick(dish)}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 600 }}>#{dish.code}</span>
-                    {dish.stopListed ? (
-                      <span className="pill pill-dark">{lang === 'ru' ? 'Стоп' : 'Стоп'}</span>
-                    ) : dish.remainingLimit !== undefined ? (
-                      <span className="pill">{dish.remainingLimit} {lang === 'ru' ? 'ост.' : 'калды'}</span>
-                    ) : dish.modifierGroupIds.length > 0 ? (
-                      <span className="pill pill-outline">+ {lang === 'ru' ? 'мод.' : 'кош.'}</span>
-                    ) : null}
-                  </div>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>{tx(dish.name, lang)}</div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
-                    <strong style={{ fontSize: 14 }}>{formatSom(dish.price)}</strong>
-                    <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{tx(STATION_NAMES[dish.stationId], lang)}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
+          {renderMenuPane()}
         </div>
       )}
 

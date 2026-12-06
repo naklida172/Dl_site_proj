@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, Clock, Flame, Printer } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { STATION_NAMES, UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { PrintStationId } from '../../types';
@@ -19,6 +20,7 @@ export const KitchenModule: React.FC = () => {
     notify,
   } = useRestaurant();
 
+  const isMobile = useIsMobile();
   const [stationFilter, setStationFilter] = useState<'all' | PrintStationId>('all');
   const q = searchQuery.trim().toLowerCase();
 
@@ -33,7 +35,7 @@ export const KitchenModule: React.FC = () => {
     return (
       <div>
         <div className="toolbar-row">
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className={isMobile ? 'hscroll-strip' : ''} style={isMobile ? undefined : { display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button
               type="button"
               className={`subnav-pill ${stationFilter === 'all' ? 'active' : ''}`}
@@ -183,47 +185,47 @@ export const KitchenModule: React.FC = () => {
         </div>
       </div>
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>{lang === 'ru' ? 'Код' : 'Код'}</th>
-              <th>{lang === 'ru' ? 'Блюдо' : 'Тамак'}</th>
-              <th>{lang === 'ru' ? 'Цех' : 'Цех'}</th>
-              <th>{lang === 'ru' ? 'Цена' : 'Баасы'}</th>
-              <th>{lang === 'ru' ? 'Лимит порций' : 'Порция чеги'}</th>
-              <th>{lang === 'ru' ? 'В стоп-листе' : 'Стоп-листте'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredDishes.map((d) => (
-              <tr key={d.id}>
-                <td><span className="pill">{d.code}</span></td>
-                <td style={{ fontWeight: 600 }}>{tx(d.name, lang)}</td>
-                <td>{tx(STATION_NAMES[d.stationId], lang)}</td>
-                <td>{formatSom(d.price)}</td>
-                <td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <input
-                      type="number"
-                      className="input"
-                      style={{ width: 78, height: 28 }}
-                      value={d.remainingLimit ?? ''}
-                      placeholder="∞"
-                      min={0}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setDishLimit(d.id, val === '' ? undefined : Math.max(0, Number(val)));
-                      }}
-                    />
-                    {d.remainingLimit !== undefined && (
-                      <button type="button" className="btn btn-sm" onClick={() => setDishLimit(d.id, undefined)}>
-                        ∞
-                      </button>
-                    )}
+      {isMobile ? (
+        <div className="mobile-record-list">
+          {filteredDishes.map((d) => (
+            <div key={d.id} className="mobile-record-card">
+              <div className="mobile-record-head">
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+                    <span className="pill">{d.code}</span>
+                    <span className="pill">{tx(STATION_NAMES[d.stationId], lang)}</span>
                   </div>
-                </td>
-                <td>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(d.name, lang)}</div>
+                </div>
+                <strong>{formatSom(d.price)}</strong>
+              </div>
+
+              <div className="mobile-record-foot">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{lang === 'ru' ? 'Лимит' : 'Чек'}:</span>
+                  <input
+                    type="number"
+                    className="input"
+                    style={{ width: 82, height: 32, minHeight: 32 }}
+                    value={d.remainingLimit ?? ''}
+                    placeholder="∞"
+                    min={0}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDishLimit(d.id, val === '' ? undefined : Math.max(0, Number(val)));
+                    }}
+                  />
+                  {d.remainingLimit !== undefined && (
+                    <button type="button" className="btn btn-sm" onClick={() => setDishLimit(d.id, undefined)}>
+                      ∞
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                    {d.stopListed ? (lang === 'ru' ? 'Стоп' : 'Стоп') : (lang === 'ru' ? 'В наличии' : 'Бар')}
+                  </span>
                   <button
                     type="button"
                     className={`switch-btn ${d.stopListed ? 'on' : ''}`}
@@ -234,12 +236,70 @@ export const KitchenModule: React.FC = () => {
                   >
                     <span className="switch-thumb" />
                   </button>
-                </td>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{lang === 'ru' ? 'Код' : 'Код'}</th>
+                <th>{lang === 'ru' ? 'Блюдо' : 'Тамак'}</th>
+                <th>{lang === 'ru' ? 'Цех' : 'Цех'}</th>
+                <th>{lang === 'ru' ? 'Цена' : 'Баасы'}</th>
+                <th>{lang === 'ru' ? 'Лимит порций' : 'Порция чеги'}</th>
+                <th>{lang === 'ru' ? 'В стоп-листе' : 'Стоп-листте'}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {filteredDishes.map((d) => (
+                <tr key={d.id}>
+                  <td><span className="pill">{d.code}</span></td>
+                  <td style={{ fontWeight: 600 }}>{tx(d.name, lang)}</td>
+                  <td>{tx(STATION_NAMES[d.stationId], lang)}</td>
+                  <td>{formatSom(d.price)}</td>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <input
+                        type="number"
+                        className="input"
+                        style={{ width: 78, height: 28 }}
+                        value={d.remainingLimit ?? ''}
+                        placeholder="∞"
+                        min={0}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDishLimit(d.id, val === '' ? undefined : Math.max(0, Number(val)));
+                        }}
+                      />
+                      {d.remainingLimit !== undefined && (
+                        <button type="button" className="btn btn-sm" onClick={() => setDishLimit(d.id, undefined)}>
+                          ∞
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className={`switch-btn ${d.stopListed ? 'on' : ''}`}
+                      onClick={() => {
+                        toggleDishStopList(d.id);
+                        notify(`${tx(d.name, lang)} ${!d.stopListed ? '→ Стоп-лист' : '→ Доступно'}`);
+                      }}
+                    >
+                      <span className="switch-thumb" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

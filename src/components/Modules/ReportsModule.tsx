@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Lock, Plus, Printer, Unlock } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { StaffAbsence, StaffPermissions } from '../../types';
@@ -27,6 +28,7 @@ export const ReportsModule: React.FC = () => {
     notify,
   } = useRestaurant();
 
+  const isMobile = useIsMobile();
   const [drawerModal, setDrawerModal] = useState<'in' | 'out' | null>(null);
   const [opAmount, setOpAmount] = useState('1000');
   const [opReason, setOpReason] = useState('');
@@ -69,7 +71,7 @@ export const ReportsModule: React.FC = () => {
               {cashShift.status === 'open' ? tx(UI.common.shiftOpen, lang) : tx(UI.common.shiftClosed, lang)}
             </span>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="mobile-action-grid">
             <button type="button" className="btn" onClick={() => setDrawerModal('in')}>
               <ArrowDownLeft size={14} /> {lang === 'ru' ? 'Внесение' : 'Киргизүү'}
             </button>
@@ -127,34 +129,54 @@ export const ReportsModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Время' : 'Убактысы'}</th>
-                <th>{lang === 'ru' ? 'Операция ящика' : 'Касса операциясы'}</th>
-                <th>{tx(UI.common.sum, lang)}</th>
-                <th>{lang === 'ru' ? 'Основание' : 'Негиздеме'}</th>
-                <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cashOps.map((op) => (
-                <tr key={op.id}>
-                  <td>{op.time}</td>
-                  <td>
-                    <span className={`pill ${op.type === 'in' ? 'pill-mid' : 'pill-dark'}`}>
-                      {op.type === 'in' ? (lang === 'ru' ? 'Внесение' : 'Киргизүү') : (lang === 'ru' ? 'Изъятие' : 'Алуу')}
-                    </span>
-                  </td>
-                  <td><strong>{formatSom(op.amount)}</strong></td>
-                  <td>{tx(op.reason, lang)}</td>
-                  <td>{op.author}</td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {cashOps.map((op) => (
+              <div key={op.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <span className={`pill ${op.type === 'in' ? 'pill-mid' : 'pill-dark'}`}>
+                    {op.type === 'in' ? (lang === 'ru' ? 'Внесение' : 'Киргизүү') : (lang === 'ru' ? 'Изъятие' : 'Алуу')}
+                  </span>
+                  <strong style={{ fontSize: 15 }}>{formatSom(op.amount)}</strong>
+                </div>
+                <div style={{ fontWeight: 500 }}>{tx(op.reason, lang)}</div>
+                <div className="mobile-record-meta">
+                  <span>{op.time}</span>
+                  <span>{op.author}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Время' : 'Убактысы'}</th>
+                  <th>{lang === 'ru' ? 'Операция ящика' : 'Касса операциясы'}</th>
+                  <th>{tx(UI.common.sum, lang)}</th>
+                  <th>{lang === 'ru' ? 'Основание' : 'Негиздеме'}</th>
+                  <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {cashOps.map((op) => (
+                  <tr key={op.id}>
+                    <td>{op.time}</td>
+                    <td>
+                      <span className={`pill ${op.type === 'in' ? 'pill-mid' : 'pill-dark'}`}>
+                        {op.type === 'in' ? (lang === 'ru' ? 'Внесение' : 'Киргизүү') : (lang === 'ru' ? 'Изъятие' : 'Алуу')}
+                      </span>
+                    </td>
+                    <td><strong>{formatSom(op.amount)}</strong></td>
+                    <td>{tx(op.reason, lang)}</td>
+                    <td>{op.author}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={Boolean(drawerModal)}
@@ -327,42 +349,91 @@ export const ReportsModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="table-wrap" style={{ marginBottom: 20 }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-                {dayNames.map((dn) => (
-                  <th key={dn} style={{ textAlign: 'center' }}>{dn}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
+        {isMobile ? (
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+              <span className="pill pill-mid">{lang === 'ru' ? 'У = Утро (09–17)' : 'Э = Эртең (09–17)'}</span>
+              <span className="pill pill-dark">{lang === 'ru' ? 'В = Вечер (15–23)' : 'К = Кеч (15–23)'}</span>
+              <span className="pill">{lang === 'ru' ? '— = Выходной' : '— = Дем алыш'}</span>
+            </div>
+            <div className="mobile-record-list">
               {weeklyShifts
                 .filter((ws) => !q || ws.staffName.toLowerCase().includes(q))
                 .map((ws) => (
-                  <tr key={ws.staffId}>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{ws.staffName}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{tx(ws.role, lang)}</div>
-                    </td>
-                    {ws.days.map((slot, idx) => (
-                      <td key={idx} style={{ textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          className={`pill ${slot === 'morning' ? 'pill-mid' : slot === 'evening' ? 'pill-dark' : ''}`}
-                          style={{ border: 'none', cursor: 'pointer' }}
-                          onClick={() => cycleStaffShift(ws.staffId, idx)}
-                        >
-                          {tx(UI.shiftSlots[slot], lang)}
-                        </button>
-                      </td>
-                    ))}
-                  </tr>
+                  <div key={ws.staffId} className="mobile-record-card">
+                    <div className="mobile-record-head">
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>{ws.staffName}</div>
+                        <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{tx(ws.role, lang)}</div>
+                      </div>
+                    </div>
+                    <div className="schedule-day-grid">
+                      {ws.days.map((slot, idx) => {
+                        const shortSlot =
+                          slot === 'morning'
+                            ? lang === 'ru'
+                              ? 'У'
+                              : 'Э'
+                            : slot === 'evening'
+                            ? lang === 'ru'
+                              ? 'В'
+                              : 'К'
+                            : '—';
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            className={`schedule-day-btn slot-${slot}`}
+                            onClick={() => cycleStaffShift(ws.staffId, idx)}
+                          >
+                            <span style={{ fontSize: 10, opacity: 0.78 }}>{dayNames[idx]}</span>
+                            <span style={{ fontSize: 12, fontWeight: 700 }}>{shortSlot}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </div>
+        ) : (
+          <div className="table-wrap" style={{ marginBottom: 20 }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
+                  {dayNames.map((dn) => (
+                    <th key={dn} style={{ textAlign: 'center' }}>{dn}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {weeklyShifts
+                  .filter((ws) => !q || ws.staffName.toLowerCase().includes(q))
+                  .map((ws) => (
+                    <tr key={ws.staffId}>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{ws.staffName}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{tx(ws.role, lang)}</div>
+                      </td>
+                      {ws.days.map((slot, idx) => (
+                        <td key={idx} style={{ textAlign: 'center' }}>
+                          <button
+                            type="button"
+                            className={`pill ${slot === 'morning' ? 'pill-mid' : slot === 'evening' ? 'pill-dark' : ''}`}
+                            style={{ border: 'none', cursor: 'pointer' }}
+                            onClick={() => cycleStaffShift(ws.staffId, idx)}
+                          >
+                            {tx(UI.shiftSlots[slot], lang)}
+                          </button>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <div className="toolbar-row">
           <strong style={{ fontSize: 15 }}>
@@ -374,28 +445,45 @@ export const ReportsModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-                <th>{lang === 'ru' ? 'Причина' : 'Себеби'}</th>
-                <th>{lang === 'ru' ? 'Период' : 'Мезгил'}</th>
-                <th>{tx(UI.common.comment, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {staffAbsences.map((ab) => (
-                <tr key={ab.id}>
-                  <td style={{ fontWeight: 600 }}>{ab.staffName}</td>
-                  <td><span className="pill pill-mid">{tx(UI.absenceTypes[ab.type], lang)}</span></td>
-                  <td>{ab.from} — {ab.to}</td>
-                  <td style={{ color: 'var(--ink-secondary)' }}>{tx(ab.comment, lang)}</td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {staffAbsences.map((ab) => (
+              <div key={ab.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <strong style={{ fontSize: 14 }}>{ab.staffName}</strong>
+                  <span className="pill pill-mid">{tx(UI.absenceTypes[ab.type], lang)}</span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{ab.from} — {ab.to}</span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{tx(ab.comment, lang)}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
+                  <th>{lang === 'ru' ? 'Причина' : 'Себеби'}</th>
+                  <th>{lang === 'ru' ? 'Период' : 'Мезгил'}</th>
+                  <th>{tx(UI.common.comment, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {staffAbsences.map((ab) => (
+                  <tr key={ab.id}>
+                    <td style={{ fontWeight: 600 }}>{ab.staffName}</td>
+                    <td><span className="pill pill-mid">{tx(UI.absenceTypes[ab.type], lang)}</span></td>
+                    <td>{ab.from} — {ab.to}</td>
+                    <td style={{ color: 'var(--ink-secondary)' }}>{tx(ab.comment, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={absModal}
@@ -493,40 +581,37 @@ export const ReportsModule: React.FC = () => {
         </button>
       </div>
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-              <th>{lang === 'ru' ? 'Должность' : 'Кызматы'}</th>
-              <th>PIN</th>
-              <th>{lang === 'ru' ? 'На смене' : 'Нөөмөттө'}</th>
-              {permKeys.map((pk) => (
-                <th key={pk.key}>{tx(pk.label, lang)}</th>
-              ))}
-              <th>{lang === 'ru' ? 'Выручка' : 'Сатуу'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {staff
-              .filter((st) => !q || st.name.toLowerCase().includes(q) || tx(st.role, lang).toLowerCase().includes(q))
-              .map((st) => (
-                <tr key={st.id}>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="avatar-circle" style={{ width: 26, height: 26 }}>{st.initials}</span>
-                      <strong>{st.name}</strong>
+      {isMobile ? (
+        <div className="mobile-record-list">
+          {staff
+            .filter((st) => !q || st.name.toLowerCase().includes(q) || tx(st.role, lang).toLowerCase().includes(q))
+            .map((st) => (
+              <div key={st.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="avatar-circle" style={{ width: 32, height: 32 }}>{st.initials}</span>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{st.name}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{tx(st.role, lang)}</div>
                     </div>
-                  </td>
-                  <td>{tx(st.role, lang)}</td>
-                  <td><span className="pill">{st.pinCode}</span></td>
-                  <td>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>{lang === 'ru' ? 'Смена' : 'Нөөмөт'}</span>
                     <button type="button" className={`switch-btn ${st.onShift ? 'on' : ''}`} onClick={() => toggleStaffOnShift(st.id)}>
                       <span className="switch-thumb" />
                     </button>
-                  </td>
+                  </div>
+                </div>
+
+                <div className="mobile-record-meta" style={{ justifyContent: 'space-between' }}>
+                  <span>PIN: <span className="pill">{st.pinCode}</span></span>
+                  <span>{lang === 'ru' ? 'Выручка' : 'Сатуу'}: <strong>{formatSom(st.salesTotal)}</strong></span>
+                </div>
+
+                <div className="mobile-perm-grid">
                   {permKeys.map((pk) => (
-                    <td key={pk.key}>
+                    <div key={pk.key} className="mobile-perm-row">
+                      <span>{tx(pk.label, lang)}</span>
                       <button
                         type="button"
                         className={`switch-btn ${st.permissions[pk.key] ? 'on' : ''}`}
@@ -534,14 +619,63 @@ export const ReportsModule: React.FC = () => {
                       >
                         <span className="switch-thumb" />
                       </button>
-                    </td>
+                    </div>
                   ))}
-                  <td><strong>{formatSom(st.salesTotal)}</strong></td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
+                </div>
+              </div>
+            ))}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
+                <th>{lang === 'ru' ? 'Должность' : 'Кызматы'}</th>
+                <th>PIN</th>
+                <th>{lang === 'ru' ? 'На смене' : 'Нөөмөттө'}</th>
+                {permKeys.map((pk) => (
+                  <th key={pk.key}>{tx(pk.label, lang)}</th>
+                ))}
+                <th>{lang === 'ru' ? 'Выручка' : 'Сатуу'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {staff
+                .filter((st) => !q || st.name.toLowerCase().includes(q) || tx(st.role, lang).toLowerCase().includes(q))
+                .map((st) => (
+                  <tr key={st.id}>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span className="avatar-circle" style={{ width: 26, height: 26 }}>{st.initials}</span>
+                        <strong>{st.name}</strong>
+                      </div>
+                    </td>
+                    <td>{tx(st.role, lang)}</td>
+                    <td><span className="pill">{st.pinCode}</span></td>
+                    <td>
+                      <button type="button" className={`switch-btn ${st.onShift ? 'on' : ''}`} onClick={() => toggleStaffOnShift(st.id)}>
+                        <span className="switch-thumb" />
+                      </button>
+                    </td>
+                    {permKeys.map((pk) => (
+                      <td key={pk.key}>
+                        <button
+                          type="button"
+                          className={`switch-btn ${st.permissions[pk.key] ? 'on' : ''}`}
+                          onClick={() => toggleStaffPermission(st.id, pk.key)}
+                        >
+                          <span className="switch-thumb" />
+                        </button>
+                      </td>
+                    ))}
+                    <td><strong>{formatSom(st.salesTotal)}</strong></td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <Modal
         open={staffModal}

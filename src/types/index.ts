@@ -28,6 +28,7 @@ export interface ModuleDef {
   id: RestaurantModuleId;
   group: 'front' | 'back';
   label: { ru: string; ky: string };
+  shortLabel?: { ru: string; ky: string };
   icon: string;
   searchPlaceholder: { ru: string; ky: string };
   tabs: SubTabDef[];

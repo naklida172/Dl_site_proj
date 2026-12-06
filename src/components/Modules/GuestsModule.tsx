@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Plus, Star } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Phone, Plus, Star } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { BanquetStage, GuestProfile, MarketingCampaign } from '../../types';
@@ -29,6 +30,7 @@ export const GuestsModule: React.FC = () => {
     notify,
   } = useRestaurant();
 
+  const isMobile = useIsMobile();
   const [guestModal, setGuestModal] = useState(false);
   const [gName, setGName] = useState('');
   const [gPhone, setGPhone] = useState('+996 555 ');
@@ -92,34 +94,63 @@ export const GuestsModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{tx(UI.common.guest, lang)}</th>
-                <th>{tx(UI.common.phone, lang)}</th>
-                <th>{lang === 'ru' ? 'Уровень' : 'Деңгээли'}</th>
-                <th>{lang === 'ru' ? 'Бонусы' : 'Бонустар'}</th>
-                <th>{lang === 'ru' ? 'Визитов' : 'Келүүлөр'}</th>
-                <th>{lang === 'ru' ? 'Ср. чек' : 'Орточо чек'}</th>
-                <th>{lang === 'ru' ? 'Любимое блюдо' : 'Сүйүктүү тамак'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((g) => (
-                <tr key={g.id}>
-                  <td style={{ fontWeight: 600 }}>{g.name}</td>
-                  <td>{g.phone}</td>
-                  <td><span className={`pill ${g.tier === 'VIP' ? 'pill-dark' : 'pill-mid'}`}>{g.tier}</span></td>
-                  <td><strong>{formatSom(g.bonusBalance)}</strong></td>
-                  <td>{g.visitsCount}</td>
-                  <td>{formatSom(g.avgCheck)}</td>
-                  <td style={{ color: 'var(--ink-secondary)' }}>{tx(g.favoriteDish, lang)}</td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filtered.map((g) => (
+              <div key={g.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>{g.name}</div>
+                    <a
+                      href={`tel:${g.phone.replace(/\s+/g, '')}`}
+                      style={{ fontSize: 12, color: 'var(--ink-secondary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 2 }}
+                    >
+                      <Phone size={12} /> {g.phone}
+                    </a>
+                  </div>
+                  <span className={`pill ${g.tier === 'VIP' ? 'pill-dark' : 'pill-mid'}`}>{g.tier}</span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{lang === 'ru' ? 'Бонусы' : 'Бонустар'}: <strong>{formatSom(g.bonusBalance)}</strong></span>
+                  <span>{lang === 'ru' ? 'Визитов' : 'Келүүлөр'}: <strong>{g.visitsCount}</strong></span>
+                  <span>{lang === 'ru' ? 'Ср. чек' : 'Орточо чек'}: <strong>{formatSom(g.avgCheck)}</strong></span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                  {lang === 'ru' ? 'Любимое блюдо' : 'Сүйүктүү тамак'}: {tx(g.favoriteDish, lang)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{tx(UI.common.guest, lang)}</th>
+                  <th>{tx(UI.common.phone, lang)}</th>
+                  <th>{lang === 'ru' ? 'Уровень' : 'Деңгээли'}</th>
+                  <th>{lang === 'ru' ? 'Бонусы' : 'Бонустар'}</th>
+                  <th>{lang === 'ru' ? 'Визитов' : 'Келүүлөр'}</th>
+                  <th>{lang === 'ru' ? 'Ср. чек' : 'Орточо чек'}</th>
+                  <th>{lang === 'ru' ? 'Любимое блюдо' : 'Сүйүктүү тамак'}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filtered.map((g) => (
+                  <tr key={g.id}>
+                    <td style={{ fontWeight: 600 }}>{g.name}</td>
+                    <td>{g.phone}</td>
+                    <td><span className={`pill ${g.tier === 'VIP' ? 'pill-dark' : 'pill-mid'}`}>{g.tier}</span></td>
+                    <td><strong>{formatSom(g.bonusBalance)}</strong></td>
+                    <td>{g.visitsCount}</td>
+                    <td>{formatSom(g.avgCheck)}</td>
+                    <td style={{ color: 'var(--ink-secondary)' }}>{tx(g.favoriteDish, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={guestModal}
@@ -187,38 +218,62 @@ export const GuestsModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Название' : 'Аталышы'}</th>
-                <th>{lang === 'ru' ? 'Тип' : 'Түрү'}</th>
-                <th>%</th>
-                <th>{lang === 'ru' ? 'Условие' : 'Шарты'}</th>
-                <th>{tx(UI.common.active, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {discounts.map((d) => (
-                <tr key={d.id}>
-                  <td style={{ fontWeight: 600 }}>{tx(d.name, lang)}</td>
-                  <td>
-                    <span className={`pill ${d.kind === 'discount' ? 'pill-mid' : 'pill-dark'}`}>
-                      {d.kind === 'discount' ? (lang === 'ru' ? 'Скидка' : 'Арзандатуу') : (lang === 'ru' ? 'Наценка' : 'Кошумча')}
-                    </span>
-                  </td>
-                  <td><strong>{d.kind === 'discount' ? `-${d.percent}%` : `+${d.percent}%`}</strong></td>
-                  <td style={{ color: 'var(--ink-secondary)' }}>{tx(d.condition, lang)}</td>
-                  <td>
-                    <button type="button" className={`switch-btn ${d.active ? 'on' : ''}`} onClick={() => toggleDiscountRule(d.id)}>
-                      <span className="switch-thumb" />
-                    </button>
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {discounts.map((d) => (
+              <div key={d.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                      <span className={`pill ${d.kind === 'discount' ? 'pill-mid' : 'pill-dark'}`}>
+                        {d.kind === 'discount' ? (lang === 'ru' ? 'Скидка' : 'Арзандатуу') : (lang === 'ru' ? 'Наценка' : 'Кошумча')}
+                      </span>
+                      <strong>{d.kind === 'discount' ? `-${d.percent}%` : `+${d.percent}%`}</strong>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(d.name, lang)}</div>
+                  </div>
+                  <button type="button" className={`switch-btn ${d.active ? 'on' : ''}`} onClick={() => toggleDiscountRule(d.id)}>
+                    <span className="switch-thumb" />
+                  </button>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{tx(d.condition, lang)}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Название' : 'Аталышы'}</th>
+                  <th>{lang === 'ru' ? 'Тип' : 'Түрү'}</th>
+                  <th>%</th>
+                  <th>{lang === 'ru' ? 'Условие' : 'Шарты'}</th>
+                  <th>{tx(UI.common.active, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {discounts.map((d) => (
+                  <tr key={d.id}>
+                    <td style={{ fontWeight: 600 }}>{tx(d.name, lang)}</td>
+                    <td>
+                      <span className={`pill ${d.kind === 'discount' ? 'pill-mid' : 'pill-dark'}`}>
+                        {d.kind === 'discount' ? (lang === 'ru' ? 'Скидка' : 'Арзандатуу') : (lang === 'ru' ? 'Наценка' : 'Кошумча')}
+                      </span>
+                    </td>
+                    <td><strong>{d.kind === 'discount' ? `-${d.percent}%` : `+${d.percent}%`}</strong></td>
+                    <td style={{ color: 'var(--ink-secondary)' }}>{tx(d.condition, lang)}</td>
+                    <td>
+                      <button type="button" className={`switch-btn ${d.active ? 'on' : ''}`} onClick={() => toggleDiscountRule(d.id)}>
+                        <span className="switch-thumb" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={discModal}
@@ -325,40 +380,70 @@ export const GuestsModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Кампания' : 'Кампания'}</th>
-                <th>{lang === 'ru' ? 'Канал' : 'Канал'}</th>
-                <th>{lang === 'ru' ? 'Сегмент' : 'Сегмент'}</th>
-                <th>{lang === 'ru' ? 'Получателей' : 'Алуучулар'}</th>
-                <th>Open Rate</th>
-                <th>{lang === 'ru' ? 'Дата' : 'Күнү'}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {marketingCampaigns
-                .filter((c) => !q || tx(c.name, lang).toLowerCase().includes(q))
-                .map((c) => (
-                  <tr key={c.id}>
-                    <td style={{ fontWeight: 600 }}>{tx(c.name, lang)}</td>
-                    <td><span className="pill">{c.channel}</span></td>
-                    <td>{tx(c.segment, lang)}</td>
-                    <td>{c.sentCount}</td>
-                    <td>{c.openRate}%</td>
-                    <td>{c.date}</td>
-                    <td>
-                      <span className={`pill ${c.status === 'sent' ? 'pill-dark' : 'pill-mid'}`}>
-                        {c.status === 'sent' ? (lang === 'ru' ? 'Отправлена' : 'Жөнөтүлдү') : (lang === 'ru' ? 'Запланирована' : 'Пландалды')}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {marketingCampaigns
+              .filter((c) => !q || tx(c.name, lang).toLowerCase().includes(q))
+              .map((c) => (
+                <div key={c.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(c.name, lang)}</div>
+                    <span className={`pill ${c.status === 'sent' ? 'pill-dark' : 'pill-mid'}`}>
+                      {c.status === 'sent' ? (lang === 'ru' ? 'Отправлена' : 'Жөнөтүлдү') : (lang === 'ru' ? 'Запланирована' : 'Пландалды')}
+                    </span>
+                  </div>
+                  <div className="mobile-record-meta">
+                    <span className="pill">{c.channel}</span>
+                    <span>{tx(c.segment, lang)}</span>
+                    <span>{c.date}</span>
+                  </div>
+                  <div className="mobile-record-foot">
+                    <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                      {lang === 'ru' ? 'Получателей' : 'Алуучулар'}: <strong>{c.sentCount}</strong>
+                    </span>
+                    <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                      Open Rate: <strong>{c.openRate}%</strong>
+                    </span>
+                  </div>
+                </div>
+              ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Кампания' : 'Кампания'}</th>
+                  <th>{lang === 'ru' ? 'Канал' : 'Канал'}</th>
+                  <th>{lang === 'ru' ? 'Сегмент' : 'Сегмент'}</th>
+                  <th>{lang === 'ru' ? 'Получателей' : 'Алуучулар'}</th>
+                  <th>Open Rate</th>
+                  <th>{lang === 'ru' ? 'Дата' : 'Күнү'}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {marketingCampaigns
+                  .filter((c) => !q || tx(c.name, lang).toLowerCase().includes(q))
+                  .map((c) => (
+                    <tr key={c.id}>
+                      <td style={{ fontWeight: 600 }}>{tx(c.name, lang)}</td>
+                      <td><span className="pill">{c.channel}</span></td>
+                      <td>{tx(c.segment, lang)}</td>
+                      <td>{c.sentCount}</td>
+                      <td>{c.openRate}%</td>
+                      <td>{c.date}</td>
+                      <td>
+                        <span className={`pill ${c.status === 'sent' ? 'pill-dark' : 'pill-mid'}`}>
+                          {c.status === 'sent' ? (lang === 'ru' ? 'Отправлена' : 'Жөнөтүлдү') : (lang === 'ru' ? 'Запланирована' : 'Пландалды')}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={segModal}
@@ -566,9 +651,9 @@ export const GuestsModule: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {reviews.map((r) => (
-        <div key={r.id} className="card card-pad" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14 }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+        <div key={r.id} className="card card-pad" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
               <strong>{r.guestName}</strong>
               <span className="pill">{tx(r.tableOrSource, lang)}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 700 }}>

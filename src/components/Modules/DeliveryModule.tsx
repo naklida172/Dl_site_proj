@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, MapPin, Phone, Plus } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { DeliveryStatus } from '../../types';
@@ -21,6 +22,7 @@ export const DeliveryModule: React.FC = () => {
     notify,
   } = useRestaurant();
 
+  const isMobile = useIsMobile();
   const [statusFilter, setStatusFilter] = useState<'all' | DeliveryStatus>('all');
   const [dlvModal, setDlvModal] = useState(false);
   const [cName, setCName] = useState('');
@@ -118,7 +120,7 @@ export const DeliveryModule: React.FC = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
                 <select
                   className="select"
-                  style={{ height: 28, fontSize: 12, flex: 1 }}
+                  style={{ height: 34, minHeight: 34, fontSize: 13, flex: 1 }}
                   value={d.courierId ?? ''}
                   onChange={(e) => assignCourier(d.id, e.target.value)}
                 >
@@ -214,6 +216,28 @@ export const DeliveryModule: React.FC = () => {
   }
 
   // Zones tab
+  if (isMobile) {
+    return (
+      <div className="mobile-record-list">
+        {deliveryZones.map((z) => (
+          <div key={z.id} className="mobile-record-card">
+            <div className="mobile-record-head">
+              <strong style={{ fontSize: 14.5 }}>{tx(z.name, lang)}</strong>
+              <button type="button" className={`switch-btn ${z.active ? 'on' : ''}`} onClick={() => toggleDeliveryZone(z.id)}>
+                <span className="switch-thumb" />
+              </button>
+            </div>
+            <div className="mobile-record-meta">
+              <span>{lang === 'ru' ? 'Мин. заказ' : 'Мин. буйрутма'}: <strong>{formatSom(z.minOrder)}</strong></span>
+              <span>{lang === 'ru' ? 'Доставка' : 'Жеткирүү'}: <strong>{formatSom(z.fee)}</strong></span>
+              <span>{lang === 'ru' ? 'Время' : 'Убакыт'}: <strong>{z.avgEta}</strong></span>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="table-wrap">
       <table className="data-table">

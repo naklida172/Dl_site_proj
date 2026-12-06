@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, ShoppingCart } from 'lucide-react';
+import { Phone, Plus, ShoppingCart } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { StockDocType } from '../../types';
@@ -22,6 +23,7 @@ export const InventoryModule: React.FC = () => {
     notify,
   } = useRestaurant();
 
+  const isMobile = useIsMobile();
   const [selectedTcId, setSelectedTcId] = useState(techCards[0]?.id ?? '');
   const [ingModal, setIngModal] = useState(false);
   const [addIngId, setAddIngId] = useState(ingredients[0]?.id ?? '');
@@ -55,13 +57,117 @@ export const InventoryModule: React.FC = () => {
       notify(lang === 'ru' ? 'Ингредиент добавлен в техкарту' : 'Азык техкартага кошулду');
     };
 
+    const filteredTcs = techCards.filter((t) => !q || tx(t.dishName, lang).toLowerCase().includes(q));
+
+    const tcDetailsPane = (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="kpi-grid" style={{ marginBottom: 0 }}>
+          <div className="kpi-card">
+            <div className="kpi-label">{lang === 'ru' ? 'Себестоимость (Food Cost)' : 'Өздүк наркы'}</div>
+            <div className="kpi-value">{formatSom(foodCost)}</div>
+            <div className="kpi-sub">Food Cost: {fcPct}%</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">{lang === 'ru' ? 'Цена в меню' : 'Меню баасы'}</div>
+            <div className="kpi-value">{formatSom(activeTc.sellingPrice)}</div>
+            <div className="kpi-sub">{lang === 'ru' ? 'Выход' : 'Чыгышы'}: {activeTc.outputWeight}</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">{lang === 'ru' ? 'Валовая маржа' : 'Маржа'}</div>
+            <div className="kpi-value">{formatSom(margin)}</div>
+          </div>
+        </div>
+
+        <div className="card card-pad">
+          <div className="toolbar-row">
+            <strong style={{ fontSize: 14 }}>
+              {lang === 'ru' ? 'Калькуляция ингредиентов (StoreHouse)' : 'Ингредиенттер калькуляциясы'}
+            </strong>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => setIngModal(true)}>
+              <Plus size={14} />
+              {lang === 'ru' ? 'Добавить ингредиент' : 'Азык кошуу'}
+            </button>
+          </div>
+          {isMobile ? (
+            <div className="mobile-record-list">
+              {activeTc.ingredients.map((ing, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-surface-soft)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ fontSize: 13.5 }}>{tx(ing.name, lang)}</strong>
+                    <strong>{formatSom(ing.grossQty * ing.costPerUnit)}</strong>
+                  </div>
+                  <div className="mobile-record-meta">
+                    <span>{lang === 'ru' ? 'Брутто' : 'Брутто'}: {ing.grossQty} {tx(ing.unit, lang)}</span>
+                    <span>{lang === 'ru' ? 'Нетто' : 'Нетто'}: {ing.netQty} {tx(ing.unit, lang)}</span>
+                    <span>{formatSom(ing.costPerUnit)}/{tx(ing.unit, lang)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{lang === 'ru' ? 'Сырьё / Продукт' : 'Азык'}</th>
+                    <th>{lang === 'ru' ? 'Брутто' : 'Брутто'}</th>
+                    <th>{lang === 'ru' ? 'Нетто' : 'Нетто'}</th>
+                    <th>{lang === 'ru' ? 'Цена за ед.' : 'Бирдик баасы'}</th>
+                    <th>{tx(UI.common.sum, lang)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeTc.ingredients.map((ing, idx) => (
+                    <tr key={idx}>
+                      <td style={{ fontWeight: 600 }}>{tx(ing.name, lang)}</td>
+                      <td>{ing.grossQty} {tx(ing.unit, lang)}</td>
+                      <td>{ing.netQty} {tx(ing.unit, lang)}</td>
+                      <td>{formatSom(ing.costPerUnit)}</td>
+                      <td><strong>{formatSom(ing.grossQty * ing.costPerUnit)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+
     return (
       <div>
-        <div className="split-2">
-          <div className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {techCards
-              .filter((t) => !q || tx(t.dishName, lang).toLowerCase().includes(q))
-              .map((tc) => (
+        {isMobile ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="hscroll-strip">
+              {filteredTcs.map((tc) => (
+                <button
+                  key={tc.id}
+                  type="button"
+                  className={`subnav-pill ${tc.id === activeTc.id ? 'active' : ''}`}
+                  style={{ border: '1px solid var(--border)' }}
+                  onClick={() => setSelectedTcId(tc.id)}
+                >
+                  {tx(tc.dishName, lang)} ({tc.outputWeight})
+                </button>
+              ))}
+            </div>
+            {tcDetailsPane}
+          </div>
+        ) : (
+          <div className="split-2">
+            <div className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {filteredTcs.map((tc) => (
                 <button
                   key={tc.id}
                   type="button"
@@ -72,63 +178,11 @@ export const InventoryModule: React.FC = () => {
                   <span className="pill">{tc.outputWeight}</span>
                 </button>
               ))}
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="kpi-grid" style={{ marginBottom: 0 }}>
-              <div className="kpi-card">
-                <div className="kpi-label">{lang === 'ru' ? 'Себестоимость (Food Cost)' : 'Өздүк наркы'}</div>
-                <div className="kpi-value">{formatSom(foodCost)}</div>
-                <div className="kpi-sub">Food Cost: {fcPct}%</div>
-              </div>
-              <div className="kpi-card">
-                <div className="kpi-label">{lang === 'ru' ? 'Цена в меню' : 'Меню баасы'}</div>
-                <div className="kpi-value">{formatSom(activeTc.sellingPrice)}</div>
-                <div className="kpi-sub">{lang === 'ru' ? 'Выход' : 'Чыгышы'}: {activeTc.outputWeight}</div>
-              </div>
-              <div className="kpi-card">
-                <div className="kpi-label">{lang === 'ru' ? 'Валовая маржа' : 'Маржа'}</div>
-                <div className="kpi-value">{formatSom(margin)}</div>
-              </div>
             </div>
 
-            <div className="card card-pad">
-              <div className="toolbar-row">
-                <strong style={{ fontSize: 14 }}>
-                  {lang === 'ru' ? 'Калькуляция ингредиентов (StoreHouse)' : 'Ингредиенттер калькуляциясы'}
-                </strong>
-                <button type="button" className="btn btn-sm btn-primary" onClick={() => setIngModal(true)}>
-                  <Plus size={14} />
-                  {lang === 'ru' ? 'Добавить ингредиент' : 'Азык кошуу'}
-                </button>
-              </div>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>{lang === 'ru' ? 'Сырьё / Продукт' : 'Азык'}</th>
-                      <th>{lang === 'ru' ? 'Брутто' : 'Брутто'}</th>
-                      <th>{lang === 'ru' ? 'Нетто' : 'Нетто'}</th>
-                      <th>{lang === 'ru' ? 'Цена за ед.' : 'Бирдик баасы'}</th>
-                      <th>{tx(UI.common.sum, lang)}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {activeTc.ingredients.map((ing, idx) => (
-                      <tr key={idx}>
-                        <td style={{ fontWeight: 600 }}>{tx(ing.name, lang)}</td>
-                        <td>{ing.grossQty} {tx(ing.unit, lang)}</td>
-                        <td>{ing.netQty} {tx(ing.unit, lang)}</td>
-                        <td>{formatSom(ing.costPerUnit)}</td>
-                        <td><strong>{formatSom(ing.grossQty * ing.costPerUnit)}</strong></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            {tcDetailsPane}
           </div>
-        </div>
+        )}
 
         <Modal
           open={ingModal}
@@ -164,6 +218,39 @@ export const InventoryModule: React.FC = () => {
     const filtered = ingredients.filter(
       (i) => !q || tx(i.name, lang).toLowerCase().includes(q) || i.code.toLowerCase().includes(q)
     );
+    if (isMobile) {
+      return (
+        <div className="mobile-record-list">
+          {filtered.map((i) => {
+            const low = i.inStock < i.minStock;
+            return (
+              <div key={i.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                      <span className="pill">{i.code}</span>
+                      <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{tx(i.warehouse, lang)}</span>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(i.name, lang)}</div>
+                  </div>
+                  <span className={`pill ${low ? 'pill-dark' : ''}`}>
+                    {low ? (lang === 'ru' ? 'Требует закупа' : 'Сатып алуу керек') : (lang === 'ru' ? 'В норме' : 'Жетиштүү')}
+                  </span>
+                </div>
+                <div className="mobile-record-foot">
+                  <span style={{ fontSize: 12.5 }}>
+                    {lang === 'ru' ? 'Остаток' : 'Калдык'}: <strong>{i.inStock} {tx(i.unit, lang)}</strong>{' '}
+                    <span style={{ color: 'var(--ink-muted)' }}>(мин. {i.minStock})</span>
+                  </span>
+                  <strong>{formatSom(i.costPerUnit)}</strong>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
     return (
       <div className="table-wrap">
         <table className="data-table">
@@ -237,46 +324,85 @@ export const InventoryModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Поставщик' : 'Жеткирүүчү'}</th>
-                <th>{lang === 'ru' ? 'Категория' : 'Категория'}</th>
-                <th>{lang === 'ru' ? 'Контакт' : 'Байланыш'}</th>
-                <th>{tx(UI.common.phone, lang)}</th>
-                <th>{lang === 'ru' ? 'Дни доставки' : 'Жеткирүү күндөрү'}</th>
-                <th>{lang === 'ru' ? 'Срок' : 'Мөөнөт'}</th>
-                <th>{tx(UI.common.actions, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredSup.map((s) => (
-                <tr key={s.id}>
-                  <td style={{ fontWeight: 600 }}>{s.name}</td>
-                  <td><span className="pill">{tx(s.category, lang)}</span></td>
-                  <td>{s.contact}</td>
-                  <td>{s.phone}</td>
-                  <td>{tx(s.deliveryDays, lang)}</td>
-                  <td style={{ color: 'var(--ink-secondary)' }}>{tx(s.leadTime, lang)}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={() => {
-                        orderFromSupplier(s.id);
-                        notify(lang === 'ru' ? `Черновик прихода создан (${s.name})` : `Кирим долбоору түзүлдү (${s.name})`);
-                      }}
-                    >
-                      <ShoppingCart size={12} />
-                      {lang === 'ru' ? 'Заказать поставку' : 'Буйрутма берүү'}
-                    </button>
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filteredSup.map((s) => (
+              <div key={s.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>{s.name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>{s.contact}</div>
+                  </div>
+                  <span className="pill">{tx(s.category, lang)}</span>
+                </div>
+                <div className="mobile-record-meta">
+                  <a
+                    href={`tel:${s.phone.replace(/\s+/g, '')}`}
+                    style={{ color: 'var(--ink-secondary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  >
+                    <Phone size={12} /> {s.phone}
+                  </a>
+                  <span>{tx(s.deliveryDays, lang)} · {tx(s.leadTime, lang)}</span>
+                </div>
+                <div className="mobile-record-foot">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    style={{ width: '100%' }}
+                    onClick={() => {
+                      orderFromSupplier(s.id);
+                      notify(lang === 'ru' ? `Черновик прихода создан (${s.name})` : `Кирим долбоору түзүлдү (${s.name})`);
+                    }}
+                  >
+                    <ShoppingCart size={13} />
+                    {lang === 'ru' ? 'Заказать поставку' : 'Буйрутма берүү'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Поставщик' : 'Жеткирүүчү'}</th>
+                  <th>{lang === 'ru' ? 'Категория' : 'Категория'}</th>
+                  <th>{lang === 'ru' ? 'Контакт' : 'Байланыш'}</th>
+                  <th>{tx(UI.common.phone, lang)}</th>
+                  <th>{lang === 'ru' ? 'Дни доставки' : 'Жеткирүү күндөрү'}</th>
+                  <th>{lang === 'ru' ? 'Срок' : 'Мөөнөт'}</th>
+                  <th>{tx(UI.common.actions, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filteredSup.map((s) => (
+                  <tr key={s.id}>
+                    <td style={{ fontWeight: 600 }}>{s.name}</td>
+                    <td><span className="pill">{tx(s.category, lang)}</span></td>
+                    <td>{s.contact}</td>
+                    <td>{s.phone}</td>
+                    <td>{tx(s.deliveryDays, lang)}</td>
+                    <td style={{ color: 'var(--ink-secondary)' }}>{tx(s.leadTime, lang)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                          orderFromSupplier(s.id);
+                          notify(lang === 'ru' ? `Черновик прихода создан (${s.name})` : `Кирим долбоору түзүлдү (${s.name})`);
+                        }}
+                      >
+                        <ShoppingCart size={12} />
+                        {lang === 'ru' ? 'Заказать поставку' : 'Буйрутма берүү'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={supModal}
@@ -350,43 +476,75 @@ export const InventoryModule: React.FC = () => {
         </button>
       </div>
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>№</th>
-              <th>{lang === 'ru' ? 'Операция' : 'Операция'}</th>
-              <th>{lang === 'ru' ? 'Склад' : 'Кампа'}</th>
-              <th>{lang === 'ru' ? 'Дата' : 'Күнү'}</th>
-              <th>{lang === 'ru' ? 'Позиций' : 'Позиция'}</th>
-              <th>{tx(UI.common.sum, lang)}</th>
-              <th>{tx(UI.common.status, lang)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stockDocs.map((d) => (
-              <tr key={d.id}>
-                <td><strong>{d.number}</strong></td>
-                <td><span className="pill">{tx(UI.docTypes[d.type], lang)}</span></td>
-                <td>{tx(d.warehouse, lang)}</td>
-                <td>{d.date}</td>
-                <td>{d.itemsCount}</td>
-                <td><strong>{formatSom(d.totalAmount)}</strong></td>
-                <td>
-                  <button
-                    type="button"
-                    className={`pill ${d.status === 'conducted' ? 'pill-dark' : 'pill-mid'}`}
-                    style={{ border: 'none', cursor: 'pointer' }}
-                    onClick={() => toggleStockDocStatus(d.id)}
-                  >
-                    {tx(UI.docStatus[d.status], lang)}
-                  </button>
-                </td>
+      {isMobile ? (
+        <div className="mobile-record-list">
+          {stockDocs.map((d) => (
+            <div key={d.id} className="mobile-record-card">
+              <div className="mobile-record-head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 14 }}>{d.number}</strong>
+                  <span className="pill">{tx(UI.docTypes[d.type], lang)}</span>
+                </div>
+                <button
+                  type="button"
+                  className={`pill ${d.status === 'conducted' ? 'pill-dark' : 'pill-mid'}`}
+                  style={{ border: 'none', cursor: 'pointer' }}
+                  onClick={() => toggleStockDocStatus(d.id)}
+                >
+                  {tx(UI.docStatus[d.status], lang)}
+                </button>
+              </div>
+              <div className="mobile-record-meta">
+                <span>{tx(d.warehouse, lang)}</span>
+                <span>{d.date}</span>
+                <span>{d.itemsCount} {lang === 'ru' ? 'поз.' : 'поз.'}</span>
+              </div>
+              <div className="mobile-record-foot">
+                <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{d.responsible}</span>
+                <strong style={{ fontSize: 15 }}>{formatSom(d.totalAmount)}</strong>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>№</th>
+                <th>{lang === 'ru' ? 'Операция' : 'Операция'}</th>
+                <th>{lang === 'ru' ? 'Склад' : 'Кампа'}</th>
+                <th>{lang === 'ru' ? 'Дата' : 'Күнү'}</th>
+                <th>{lang === 'ru' ? 'Позиций' : 'Позиция'}</th>
+                <th>{tx(UI.common.sum, lang)}</th>
+                <th>{tx(UI.common.status, lang)}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {stockDocs.map((d) => (
+                <tr key={d.id}>
+                  <td><strong>{d.number}</strong></td>
+                  <td><span className="pill">{tx(UI.docTypes[d.type], lang)}</span></td>
+                  <td>{tx(d.warehouse, lang)}</td>
+                  <td>{d.date}</td>
+                  <td>{d.itemsCount}</td>
+                  <td><strong>{formatSom(d.totalAmount)}</strong></td>
+                  <td>
+                    <button
+                      type="button"
+                      className={`pill ${d.status === 'conducted' ? 'pill-dark' : 'pill-mid'}`}
+                      style={{ border: 'none', cursor: 'pointer' }}
+                      onClick={() => toggleStockDocStatus(d.id)}
+                    >
+                      {tx(UI.docStatus[d.status], lang)}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <Modal
         open={docModal}

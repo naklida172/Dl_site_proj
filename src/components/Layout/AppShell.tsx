@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -6,9 +6,11 @@ import {
   BookOpen,
   Boxes,
   ChefHat,
+  Download,
   HeartHandshake,
   LayoutGrid,
   MessageSquare,
+  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -17,6 +19,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { RESTAURANT_MODULES, UI, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { RestaurantModuleId } from '../../types';
@@ -34,6 +37,8 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   SlidersHorizontal: <SlidersHorizontal size={17} strokeWidth={1.8} />,
   BarChart3: <BarChart3 size={17} strokeWidth={1.8} />,
 };
+
+const BOTTOM_NAV_IDS: RestaurantModuleId[] = ['floor', 'pos', 'kitchen', 'delivery'];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -60,11 +65,27 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     checklists,
     cashShift,
     createFastOrder,
+    notify,
   } = useRestaurant();
+
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const { canInstall, isInstalled, promptInstall } = usePwaInstall();
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
 
   const currentMod = RESTAURANT_MODULES.find((m) => m.id === activeModule) ?? RESTAURANT_MODULES[0];
   const frontMods = RESTAURANT_MODULES.filter((m) => m.group === 'front');
   const backMods = RESTAURANT_MODULES.filter((m) => m.group === 'back');
+  const bottomNavMods = BOTTOM_NAV_IDS.map((id) => RESTAURANT_MODULES.find((m) => m.id === id)!).filter(Boolean);
+  const moreMods = RESTAURANT_MODULES.filter((m) => !BOTTOM_NAV_IDS.includes(m.id));
   const unreadAlerts = alerts.filter((a) => !a.read).length;
 
   const getModuleCount = (id: RestaurantModuleId): number | undefined => {
@@ -92,6 +113,24 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         return checklists.filter((c) => !c.done).length || undefined;
       case 'reports':
         return undefined;
+    }
+  };
+
+  const moreBadgeCount = (getModuleCount('comms') ?? 0) + unreadAlerts;
+  const isMoreModuleActive = !BOTTOM_NAV_IDS.includes(activeModule);
+  const showMobileSearch = mobileSearchOpen || searchQuery.length > 0;
+
+  const handleSelectModule = (id: RestaurantModuleId, tabId?: string) => {
+    setActiveModule(id, tabId);
+    setMoreOpen(false);
+    setMobileSearchOpen(false);
+  };
+
+  const handleInstallClick = async () => {
+    const accepted = await promptInstall();
+    if (accepted) {
+      setMoreOpen(false);
+      notify(lang === 'ru' ? 'Приложение установлено на устройство' : 'Тиркеме түзмөккө орнотулду');
     }
   };
 
@@ -132,7 +171,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     type="button"
                     className={`rail-item ${isActive ? 'active' : ''}`}
                     title={tx(mod.label, lang)}
-                    onClick={() => setActiveModule(mod.id)}
+                    onClick={() => handleSelectModule(mod.id)}
                   >
                     <span className="rail-item-left">
                       {ICON_MAP[mod.icon]}
@@ -157,7 +196,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     type="button"
                     className={`rail-item ${isActive ? 'active' : ''}`}
                     title={tx(mod.label, lang)}
-                    onClick={() => setActiveModule(mod.id)}
+                    onClick={() => handleSelectModule(mod.id)}
                   >
                     <span className="rail-item-left">
                       {ICON_MAP[mod.icon]}
@@ -177,13 +216,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               className="rail-toggle-btn"
               style={{ width: '100%' }}
-              onClick={() => setActiveModule('reports', 'shift')}
+              onClick={() => handleSelectModule('reports', 'shift')}
               title={`${tx(UI.common.shift, lang)} #${cashShift.shiftNumber}`}
             >
               <span className={`shift-dot ${cashShift.status === 'closed' ? 'closed' : ''}`} />
             </button>
           ) : (
-            <button type="button" className="shift-chip" onClick={() => setActiveModule('reports', 'shift')}>
+            <button type="button" className="shift-chip" onClick={() => handleSelectModule('reports', 'shift')}>
               <span className="shift-dot-row">
                 <span className={`shift-dot ${cashShift.status === 'closed' ? 'closed' : ''}`} />
                 <span>
@@ -200,6 +239,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <div className="rcrm-main-col">
         <header className="rcrm-cmdbar">
           <div className="cmd-left">
+            <span className="brand-emblem mobile-brand-emblem">R</span>
             <h1 className="cmd-module-title">{tx(currentMod.label, lang)}</h1>
             <div className="smart-search">
               <Search size={14} className="smart-search-icon" />
@@ -223,12 +263,36 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="cmd-right">
-            <button type="button" className="btn btn-primary btn-sm" onClick={createFastOrder}>
-              <Plus size={14} />
-              {tx(UI.common.quickOrder, lang)}
+            <button
+              type="button"
+              className={`icon-btn mobile-only-flex ${showMobileSearch ? 'active' : ''}`}
+              aria-label={tx(UI.mobile.search, lang)}
+              onClick={() => {
+                if (showMobileSearch) {
+                  setSearchQuery('');
+                  setMobileSearchOpen(false);
+                } else {
+                  setMobileSearchOpen(true);
+                }
+              }}
+            >
+              {showMobileSearch ? <X size={15} /> : <Search size={15} />}
             </button>
 
-            <div className="lang-switch" role="group" aria-label="Language switcher">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm cmd-quick-btn"
+              onClick={() => {
+                createFastOrder();
+                setMoreOpen(false);
+              }}
+              aria-label={tx(UI.common.quickOrder, lang)}
+            >
+              <Plus size={14} />
+              <span className="cmd-quick-label">{tx(UI.common.quickOrder, lang)}</span>
+            </button>
+
+            <div className="lang-switch desktop-only-flex" role="group" aria-label="Language switcher">
               <button
                 type="button"
                 className={`lang-btn ${lang === 'ru' ? 'active' : ''}`}
@@ -249,18 +313,41 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               className="icon-btn"
               title={lang === 'ru' ? 'Оповещения' : 'Билдирмелер'}
-              onClick={() => setActiveModule('comms', 'alerts')}
+              onClick={() => handleSelectModule('comms', 'alerts')}
             >
               <Bell size={15} />
               {unreadAlerts > 0 && <span className="notif-dot">{unreadAlerts}</span>}
             </button>
 
-            <div className="staff-chip">
+            <div className="staff-chip desktop-only-flex">
               <span className="avatar-circle">АС</span>
               <span style={{ fontSize: 12, fontWeight: 600 }}>Айжан С.</span>
             </div>
           </div>
         </header>
+
+        {showMobileSearch && (
+          <div className="mobile-search-bar">
+            <Search size={15} className="mobile-search-icon" />
+            <input
+              type="text"
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={tx(currentMod.searchPlaceholder, lang)}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="mobile-search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="subnav-bar">
           <div className="subnav-pills">
@@ -275,13 +362,177 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             ))}
           </div>
-          <span style={{ fontSize: 11.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
+          <span className="subnav-meta" style={{ fontSize: 11.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
             20.11.2026 · {cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}
           </span>
         </div>
 
         <main className="rcrm-workspace">{children}</main>
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {bottomNavMods.map((mod) => {
+          const count = getModuleCount(mod.id);
+          const isActive = !moreOpen && activeModule === mod.id;
+          return (
+            <button
+              key={mod.id}
+              type="button"
+              className={`mobile-nav-btn ${isActive ? 'active' : ''}`}
+              onClick={() => handleSelectModule(mod.id)}
+            >
+              <span className="mobile-nav-icon-wrap">
+                {ICON_MAP[mod.icon]}
+                {count !== undefined && count > 0 && <span className="mobile-nav-badge">{count}</span>}
+              </span>
+              <span className="mobile-nav-label">{tx(mod.shortLabel ?? mod.label, lang)}</span>
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          className={`mobile-nav-btn ${moreOpen || isMoreModuleActive ? 'active' : ''}`}
+          onClick={() => setMoreOpen((p) => !p)}
+        >
+          <span className="mobile-nav-icon-wrap">
+            <MoreHorizontal size={18} strokeWidth={1.9} />
+            {moreBadgeCount > 0 && <span className="mobile-nav-badge">{moreBadgeCount}</span>}
+          </span>
+          <span className="mobile-nav-label">{tx(UI.mobile.more, lang)}</span>
+        </button>
+      </nav>
+
+      {/* Mobile "More" Slide-Up Sheet */}
+      {moreOpen && (
+        <div className="mobile-more-backdrop" onClick={() => setMoreOpen(false)}>
+          <div
+            className="mobile-more-sheet"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={tx(UI.mobile.allModules, lang)}
+          >
+            <div className="modal-sheet-handle" aria-hidden="true" />
+            <div className="mobile-more-head">
+              <div className="brand-mark-wrap">
+                <span className="brand-emblem">R</span>
+                <div className="brand-titles">
+                  <span className="brand-title">Restaurant CRM</span>
+                  <span className="brand-sub">{tx(UI.common.brandSub, lang)}</span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div className="staff-chip">
+                  <span className="avatar-circle">АС</span>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>Айжан С.</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onClick={() => setMoreOpen(false)}
+                  aria-label={tx(UI.common.close, lang)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="mobile-more-body">
+              <div className="mobile-more-section-label">{tx(UI.mobile.quickSettings, lang)}</div>
+              <div className="mobile-more-controls">
+                <button
+                  type="button"
+                  className="shift-chip"
+                  onClick={() => handleSelectModule('reports', 'shift')}
+                >
+                  <span className="shift-dot-row">
+                    <span className={`shift-dot ${cashShift.status === 'closed' ? 'closed' : ''}`} />
+                    <span>
+                      {tx(UI.common.shift, lang)} #{cashShift.shiftNumber} ·{' '}
+                      {cashShift.status === 'open' ? tx(UI.common.shiftOpen, lang) : tx(UI.common.shiftClosed, lang)}
+                    </span>
+                  </span>
+                  <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
+                    20.11.2026 · {cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}
+                  </span>
+                </button>
+
+                <div className="mobile-more-actions-row">
+                  <div className="lang-switch" role="group" aria-label="Language switcher">
+                    <button
+                      type="button"
+                      className={`lang-btn ${lang === 'ru' ? 'active' : ''}`}
+                      onClick={() => setLang('ru')}
+                    >
+                      RU
+                    </button>
+                    <button
+                      type="button"
+                      className={`lang-btn ${lang === 'ky' ? 'active' : ''}`}
+                      onClick={() => setLang('ky')}
+                    >
+                      КЫР
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      createFastOrder();
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <Plus size={15} />
+                    {tx(UI.common.quickOrder, lang)}
+                  </button>
+                </div>
+
+                {canInstall && !isInstalled && (
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ width: '100%' }}
+                    onClick={handleInstallClick}
+                  >
+                    <Download size={15} />
+                    {tx(UI.mobile.installApp, lang)}
+                  </button>
+                )}
+              </div>
+
+              <div className="mobile-more-section-label" style={{ marginTop: 14 }}>
+                {tx(UI.mobile.allModules, lang)}
+              </div>
+              <div className="mobile-more-grid">
+                {moreMods.map((mod) => {
+                  const count = getModuleCount(mod.id);
+                  const isActive = activeModule === mod.id;
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      className={`mobile-more-tile ${isActive ? 'active' : ''}`}
+                      onClick={() => handleSelectModule(mod.id)}
+                    >
+                      <div className="mobile-more-tile-top">
+                        <span>{ICON_MAP[mod.icon]}</span>
+                        {count !== undefined && (
+                          <span className={`pill ${isActive ? 'pill-dark' : ''}`}>{count}</span>
+                        )}
+                      </div>
+                      <span className="mobile-more-tile-label">{tx(mod.label, lang)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ToastStack />
     </div>

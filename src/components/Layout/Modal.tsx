@@ -24,6 +24,7 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, fo
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="modal-sheet-handle" aria-hidden="true" />
         <div className="modal-head">
           <h3 className="modal-title">{title}</h3>
           <button type="button" className="btn btn-icon" onClick={onClose} aria-label="Close">

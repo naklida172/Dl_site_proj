@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { STATION_NAMES, UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { PrintStationId } from '../../types';
@@ -23,6 +24,7 @@ export const MenuDirectoryModule: React.FC = () => {
     notify,
   } = useRestaurant();
 
+  const isMobile = useIsMobile();
   const [catFilter, setCatFilter] = useState<string>('all');
   const [dishModal, setDishModal] = useState(false);
   const [dCode, setDCode] = useState('701');
@@ -89,70 +91,127 @@ export const MenuDirectoryModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="split-2">
-          {/* Category Tree */}
-          <div className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <button
-              type="button"
-              className={`rail-item ${catFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setCatFilter('all')}
-            >
-              <span>{tx(UI.common.all, lang)}</span>
-              <span className="pill">{dishes.length}</span>
-            </button>
-            {categories.map((c) => {
-              const cnt = dishes.filter((d) => d.categoryId === c.id).length;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`rail-item ${catFilter === c.id ? 'active' : ''}`}
-                  onClick={() => setCatFilter(c.id)}
-                >
-                  <span>{tx(c.name, lang)}</span>
-                  <span className="pill">{cnt}</span>
-                </button>
-              );
-            })}
-          </div>
+        {isMobile ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="hscroll-strip">
+              <button
+                type="button"
+                className={`subnav-pill ${catFilter === 'all' ? 'active' : ''}`}
+                style={{ border: '1px solid var(--border)' }}
+                onClick={() => setCatFilter('all')}
+              >
+                {tx(UI.common.all, lang)} ({dishes.length})
+              </button>
+              {categories.map((c) => {
+                const cnt = dishes.filter((d) => d.categoryId === c.id).length;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`subnav-pill ${catFilter === c.id ? 'active' : ''}`}
+                    style={{ border: '1px solid var(--border)' }}
+                    onClick={() => setCatFilter(c.id)}
+                  >
+                    {tx(c.name, lang)} ({cnt})
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Dishes Table */}
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{lang === 'ru' ? 'Код' : 'Код'}</th>
-                  <th>{lang === 'ru' ? 'Наименование' : 'Аталышы'}</th>
-                  <th>{lang === 'ru' ? 'Печатное имя' : 'Басма аты'}</th>
-                  <th>{lang === 'ru' ? 'Станция печати' : 'Принтер цехи'}</th>
-                  <th>{lang === 'ru' ? 'Налог' : 'Салык'}</th>
-                  <th>{lang === 'ru' ? 'Цена' : 'Баасы'}</th>
-                  <th>{tx(UI.common.active, lang)}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((d) => (
-                  <tr key={d.id}>
-                    <td><span className="pill">{d.code}</span></td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{tx(d.name, lang)}</div>
-                      <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{d.altCode}</div>
-                    </td>
-                    <td style={{ fontFamily: 'monospace', fontSize: 11.5 }}>{tx(d.printName, lang)}</td>
-                    <td><span className="pill">{tx(STATION_NAMES[d.stationId], lang)}</span></td>
-                    <td>{d.taxRate}%</td>
-                    <td><strong>{formatSom(d.price)}</strong></td>
-                    <td>
-                      <button type="button" className={`switch-btn ${d.active ? 'on' : ''}`} onClick={() => toggleDishActive(d.id)}>
-                        <span className="switch-thumb" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="mobile-record-list">
+              {filtered.map((d) => (
+                <div key={d.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+                        <span className="pill">{d.code}</span>
+                        <span className="pill">{tx(STATION_NAMES[d.stationId], lang)}</span>
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(d.name, lang)}</div>
+                      <div style={{ fontFamily: 'monospace', fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                        {tx(d.printName, lang)} · {d.altCode}
+                      </div>
+                    </div>
+                    <button type="button" className={`switch-btn ${d.active ? 'on' : ''}`} onClick={() => toggleDishActive(d.id)}>
+                      <span className="switch-thumb" />
+                    </button>
+                  </div>
+                  <div className="mobile-record-foot">
+                    <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                      {lang === 'ru' ? 'Налог' : 'Салык'}: {d.taxRate}%
+                    </span>
+                    <strong style={{ fontSize: 15 }}>{formatSom(d.price)}</strong>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="split-2">
+            {/* Category Tree */}
+            <div className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <button
+                type="button"
+                className={`rail-item ${catFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setCatFilter('all')}
+              >
+                <span>{tx(UI.common.all, lang)}</span>
+                <span className="pill">{dishes.length}</span>
+              </button>
+              {categories.map((c) => {
+                const cnt = dishes.filter((d) => d.categoryId === c.id).length;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`rail-item ${catFilter === c.id ? 'active' : ''}`}
+                    onClick={() => setCatFilter(c.id)}
+                  >
+                    <span>{tx(c.name, lang)}</span>
+                    <span className="pill">{cnt}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Dishes Table */}
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{lang === 'ru' ? 'Код' : 'Код'}</th>
+                    <th>{lang === 'ru' ? 'Наименование' : 'Аталышы'}</th>
+                    <th>{lang === 'ru' ? 'Печатное имя' : 'Басма аты'}</th>
+                    <th>{lang === 'ru' ? 'Станция печати' : 'Принтер цехи'}</th>
+                    <th>{lang === 'ru' ? 'Налог' : 'Салык'}</th>
+                    <th>{lang === 'ru' ? 'Цена' : 'Баасы'}</th>
+                    <th>{tx(UI.common.active, lang)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((d) => (
+                    <tr key={d.id}>
+                      <td><span className="pill">{d.code}</span></td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{tx(d.name, lang)}</div>
+                        <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{d.altCode}</div>
+                      </td>
+                      <td style={{ fontFamily: 'monospace', fontSize: 11.5 }}>{tx(d.printName, lang)}</td>
+                      <td><span className="pill">{tx(STATION_NAMES[d.stationId], lang)}</span></td>
+                      <td>{d.taxRate}%</td>
+                      <td><strong>{formatSom(d.price)}</strong></td>
+                      <td>
+                        <button type="button" className={`switch-btn ${d.active ? 'on' : ''}`} onClick={() => toggleDishActive(d.id)}>
+                          <span className="switch-thumb" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         <Modal
           open={dishModal}
@@ -357,6 +416,30 @@ export const MenuDirectoryModule: React.FC = () => {
   }
 
   // Price Schedules
+  if (isMobile) {
+    return (
+      <div className="mobile-record-list">
+        {priceSchedules.map((ps) => (
+          <div key={ps.id} className="mobile-record-card">
+            <div className="mobile-record-head">
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(ps.name, lang)}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>{tx(ps.type, lang)}</div>
+              </div>
+              <button type="button" className={`switch-btn ${ps.active ? 'on' : ''}`} onClick={() => togglePriceSchedule(ps.id)}>
+                <span className="switch-thumb" />
+              </button>
+            </div>
+            <div className="mobile-record-foot">
+              <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{ps.timeWindow}</span>
+              <span className="pill pill-mid">{ps.adjustmentLabel}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="table-wrap">
       <table className="data-table">
