@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   CheckCheck,
   MessageCircle,
   Phone,
@@ -10,6 +11,7 @@ import {
   Send,
   Users,
 } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { CallRecord } from '../../types';
@@ -36,6 +38,13 @@ export const MessengerModule: React.FC = () => {
     markAllNotificationsRead,
     notify,
   } = useAppData();
+
+  const isMobile = useIsMobile();
+  const [mobileView, setMobileView] = useState<'list' | 'thread'>('list');
+
+  useEffect(() => {
+    setMobileView('list');
+  }, [activeTab]);
 
   const [selectedChatId, setSelectedChatId] = useState<string>(chats[0]?.id ?? '');
   const [chatDraft, setChatDraft] = useState('');
@@ -85,6 +94,120 @@ export const MessengerModule: React.FC = () => {
       notify(lang === 'ru' ? 'Новый чат создан' : 'Жаңы чат түзүлдү');
     };
 
+    const chatListCard = (
+      <div className="card" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)', fontWeight: 600 }}>
+          {lang === 'ru' ? 'Диалоги' : 'Диалогдор'} ({filteredChats.length})
+        </div>
+        <div style={{ overflowY: 'auto', flex: 1 }}>
+          {filteredChats.map((c) => {
+            const isSel = activeChat?.id === c.id;
+            const lastMsg = c.messages[c.messages.length - 1];
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => {
+                  setSelectedChatId(c.id);
+                  if (isMobile) setMobileView('thread');
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  gap: 10,
+                  padding: '11px 12px',
+                  border: 'none',
+                  borderBottom: '1px solid var(--border)',
+                  background: isSel ? 'var(--bg-well)' : 'transparent',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <div className="avatar-pill" style={{ flexShrink: 0 }}>{c.initials}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                    <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {tx(c.name, lang)}
+                    </span>
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.lastTime}</span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {lastMsg ? tx(lastMsg.text, lang) : tx(c.role, lang)}
+                  </div>
+                </div>
+                {c.unread > 0 && <span className="badge badge-dark">{c.unread}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+
+    const chatPaneCard = (
+      <div className={`card ${isMobile ? 'mobile-chat-pane' : ''}`} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        {activeChat ? (
+          <>
+            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                {isMobile && (
+                  <button type="button" className="btn btn-sm" onClick={() => setMobileView('list')}>
+                    <ArrowLeft size={14} />
+                    {tx(UI.mobile.back, lang)}
+                  </button>
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx(activeChat.name, lang)}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx(activeChat.role, lang)}</div>
+                </div>
+              </div>
+              <span className="badge">
+                {activeChat.online ? (lang === 'ru' ? 'В сети' : 'Тармакта') : (lang === 'ru' ? 'Не в сети' : 'Оффлайн')}
+              </span>
+            </div>
+
+            <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-surface-alt)' }}>
+              {activeChat.messages.length === 0 ? (
+                <div className="empty-state">{lang === 'ru' ? 'Начните переписку' : 'Жазышууну баштаңыз'}</div>
+              ) : (
+                activeChat.messages.map((m) => (
+                  <div
+                    key={m.id}
+                    style={{
+                      alignSelf: m.isMine ? 'flex-end' : 'flex-start',
+                      maxWidth: isMobile ? '86%' : '75%',
+                      background: m.isMine ? 'var(--accent)' : 'var(--bg-surface)',
+                      color: m.isMine ? 'var(--accent-fg)' : 'var(--text-primary)',
+                      border: m.isMine ? 'none' : '1px solid var(--border)',
+                      borderRadius: 8,
+                      padding: '9px 12px',
+                    }}
+                  >
+                    <div style={{ fontSize: 11, opacity: 0.75, marginBottom: 3 }}>
+                      {m.sender} · {m.time}
+                    </div>
+                    <div>{tx(m.text, lang)}</div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form onSubmit={handleSend} style={{ padding: 12, borderTop: '1px solid var(--border)', display: 'flex', gap: 8 }}>
+              <input
+                className="input"
+                value={chatDraft}
+                onChange={(e) => setChatDraft(e.target.value)}
+                placeholder={lang === 'ru' ? 'Написать сообщение...' : 'Билдирүү жазуу...'}
+              />
+              <button type="submit" className="btn btn-primary" aria-label={tx(UI.common.send, lang)}>
+                <Send size={14} />
+                {!isMobile && tx(UI.common.send, lang)}
+              </button>
+            </form>
+          </>
+        ) : null}
+      </div>
+    );
+
     return (
       <div>
         <div className="page-header">
@@ -102,106 +225,14 @@ export const MessengerModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="split-2">
-          <div className="card" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)', fontWeight: 600 }}>
-              {lang === 'ru' ? 'Диалоги' : 'Диалогдор'} ({filteredChats.length})
-            </div>
-            <div style={{ overflowY: 'auto', flex: 1 }}>
-              {filteredChats.map((c) => {
-                const isSel = activeChat?.id === c.id;
-                const lastMsg = c.messages[c.messages.length - 1];
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setSelectedChatId(c.id)}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      gap: 10,
-                      padding: '11px 12px',
-                      border: 'none',
-                      borderBottom: '1px solid var(--border)',
-                      background: isSel ? 'var(--bg-well)' : 'transparent',
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div className="avatar-pill" style={{ flexShrink: 0 }}>{c.initials}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                        <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {tx(c.name, lang)}
-                        </span>
-                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.lastTime}</span>
-                      </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {lastMsg ? tx(lastMsg.text, lang) : tx(c.role, lang)}
-                      </div>
-                    </div>
-                    {c.unread > 0 && <span className="badge badge-dark">{c.unread}</span>}
-                  </button>
-                );
-              })}
-            </div>
+        {isMobile ? (
+          mobileView === 'list' ? chatListCard : chatPaneCard
+        ) : (
+          <div className="split-2">
+            {chatListCard}
+            {chatPaneCard}
           </div>
-
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            {activeChat ? (
-              <>
-                <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{tx(activeChat.name, lang)}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{tx(activeChat.role, lang)}</div>
-                  </div>
-                  <span className="badge">
-                    {activeChat.online ? (lang === 'ru' ? 'В сети' : 'Тармакта') : (lang === 'ru' ? 'Не в сети' : 'Оффлайн')}
-                  </span>
-                </div>
-
-                <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-surface-alt)' }}>
-                  {activeChat.messages.length === 0 ? (
-                    <div className="empty-state">{lang === 'ru' ? 'Начните переписку' : 'Жазышууну баштаңыз'}</div>
-                  ) : (
-                    activeChat.messages.map((m) => (
-                      <div
-                        key={m.id}
-                        style={{
-                          alignSelf: m.isMine ? 'flex-end' : 'flex-start',
-                          maxWidth: '75%',
-                          background: m.isMine ? 'var(--accent)' : 'var(--bg-surface)',
-                          color: m.isMine ? 'var(--accent-fg)' : 'var(--text-primary)',
-                          border: m.isMine ? 'none' : '1px solid var(--border)',
-                          borderRadius: 8,
-                          padding: '9px 12px',
-                        }}
-                      >
-                        <div style={{ fontSize: 11, opacity: 0.75, marginBottom: 3 }}>
-                          {m.sender} · {m.time}
-                        </div>
-                        <div>{tx(m.text, lang)}</div>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                <form onSubmit={handleSend} style={{ padding: 12, borderTop: '1px solid var(--border)', display: 'flex', gap: 8 }}>
-                  <input
-                    className="input"
-                    value={chatDraft}
-                    onChange={(e) => setChatDraft(e.target.value)}
-                    placeholder={lang === 'ru' ? 'Написать сообщение...' : 'Билдирүү жазуу...'}
-                  />
-                  <button type="submit" className="btn btn-primary">
-                    <Send size={14} />
-                    {tx(UI.common.send, lang)}
-                  </button>
-                </form>
-              </>
-            ) : null}
-          </div>
-        </div>
+        )}
 
         <Modal
           open={newChatOpen}
@@ -242,6 +273,59 @@ export const MessengerModule: React.FC = () => {
       notify(lang === 'ru' ? 'Публикация добавлена в канал' : 'Жарыя каналга кошулду');
     };
 
+    const channelListCard = (
+      <div className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {channels.map((ch) => (
+          <button
+            key={ch.id}
+            type="button"
+            onClick={() => {
+              setSelectedChannelId(ch.id);
+              if (isMobile) setMobileView('thread');
+            }}
+            style={{
+              padding: '10px 12px',
+              borderRadius: 6,
+              border: ch.id === activeChannel.id ? '1px solid var(--border-strong)' : '1px solid transparent',
+              background: ch.id === activeChannel.id ? 'var(--bg-well)' : 'transparent',
+              textAlign: 'left',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ fontWeight: 600 }}>{tx(ch.name, lang)}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{tx(ch.description, lang)}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+              {ch.subscribers} {lang === 'ru' ? 'подписчиков' : 'катталуучу'}
+            </div>
+          </button>
+        ))}
+      </div>
+    );
+
+    const channelFeedPane = (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {isMobile && (
+          <div className="card" style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button type="button" className="btn btn-sm" onClick={() => setMobileView('list')}>
+              <ArrowLeft size={14} />
+              {tx(UI.mobile.back, lang)}
+            </button>
+            <strong style={{ fontSize: 14 }}>{tx(activeChannel.name, lang)}</strong>
+          </div>
+        )}
+        {activeChannel.posts.map((p) => (
+          <div key={p.id} className="card card-pad">
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+              <span style={{ fontWeight: 600 }}>{p.author}</span>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.time}</span>
+            </div>
+            <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>{tx(p.title, lang)}</h3>
+            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{tx(p.body, lang)}</p>
+          </div>
+        ))}
+      </div>
+    );
+
     return (
       <div>
         <div className="page-header">
@@ -257,44 +341,14 @@ export const MessengerModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="split-2">
-          <div className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {channels.map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                onClick={() => setSelectedChannelId(ch.id)}
-                style={{
-                  padding: '10px 12px',
-                  borderRadius: 6,
-                  border: ch.id === activeChannel.id ? '1px solid var(--border-strong)' : '1px solid transparent',
-                  background: ch.id === activeChannel.id ? 'var(--bg-well)' : 'transparent',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                }}
-              >
-                <div style={{ fontWeight: 600 }}>{tx(ch.name, lang)}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{tx(ch.description, lang)}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                  {ch.subscribers} {lang === 'ru' ? 'подписчиков' : 'катталуучу'}
-                </div>
-              </button>
-            ))}
+        {isMobile ? (
+          mobileView === 'list' ? channelListCard : channelFeedPane
+        ) : (
+          <div className="split-2">
+            {channelListCard}
+            {channelFeedPane}
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {activeChannel.posts.map((p) => (
-              <div key={p.id} className="card card-pad">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span style={{ fontWeight: 600 }}>{p.author}</span>
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.time}</span>
-                </div>
-                <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>{tx(p.title, lang)}</h3>
-                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{tx(p.body, lang)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+        )}
 
         <Modal
           open={postOpen}
@@ -331,6 +385,87 @@ export const MessengerModule: React.FC = () => {
       setCollabDraft('');
     };
 
+    const collabListPane = (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {collabs.map((col) => (
+          <button
+            key={col.id}
+            type="button"
+            className="card card-pad"
+            onClick={() => {
+              setSelectedCollabId(col.id);
+              if (isMobile) setMobileView('thread');
+            }}
+            style={{
+              textAlign: 'left',
+              cursor: 'pointer',
+              borderColor: col.id === activeCollab.id ? 'var(--accent)' : 'var(--border)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span className="badge">{tx(col.status, lang)}</span>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Users size={13} /> {col.membersCount}
+              </span>
+            </div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{tx(col.name, lang)}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>{tx(col.partner, lang)}</div>
+          </button>
+        ))}
+      </div>
+    );
+
+    const collabChatPane = (
+      <div className={`card ${isMobile ? 'mobile-chat-pane' : ''}`} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            {isMobile && (
+              <button type="button" className="btn btn-sm" onClick={() => setMobileView('list')}>
+                <ArrowLeft size={14} />
+                {tx(UI.mobile.back, lang)}
+              </button>
+            )}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx(activeCollab.name, lang)}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx(activeCollab.partner, lang)}</div>
+            </div>
+          </div>
+          <span className="badge badge-mid">{tx(activeCollab.status, lang)}</span>
+        </div>
+        <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-surface-alt)' }}>
+          {activeCollab.messages.map((m) => (
+            <div
+              key={m.id}
+              style={{
+                alignSelf: m.isMine ? 'flex-end' : 'flex-start',
+                maxWidth: isMobile ? '86%' : '78%',
+                background: m.isMine ? 'var(--accent)' : 'var(--bg-surface)',
+                color: m.isMine ? 'var(--accent-fg)' : 'var(--text-primary)',
+                border: m.isMine ? 'none' : '1px solid var(--border)',
+                borderRadius: 8,
+                padding: '9px 12px',
+              }}
+            >
+              <div style={{ fontSize: 11, opacity: 0.75, marginBottom: 3 }}>{m.sender} · {m.time}</div>
+              <div>{tx(m.text, lang)}</div>
+            </div>
+          ))}
+        </div>
+        <form onSubmit={handleSendCollab} style={{ padding: 12, borderTop: '1px solid var(--border)', display: 'flex', gap: 8 }}>
+          <input
+            className="input"
+            value={collabDraft}
+            onChange={(e) => setCollabDraft(e.target.value)}
+            placeholder={lang === 'ru' ? 'Сообщение участникам коллаба...' : 'Коллаб катышуучуларына билдирүү...'}
+          />
+          <button type="submit" className="btn btn-primary" aria-label={tx(UI.common.send, lang)}>
+            <Send size={14} />
+            {!isMobile && tx(UI.common.send, lang)}
+          </button>
+        </form>
+      </div>
+    );
+
     return (
       <div>
         <div className="page-header">
@@ -342,70 +477,14 @@ export const MessengerModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="split-2">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {collabs.map((col) => (
-              <button
-                key={col.id}
-                type="button"
-                className="card card-pad"
-                onClick={() => setSelectedCollabId(col.id)}
-                style={{
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  borderColor: col.id === activeCollab.id ? 'var(--accent)' : 'var(--border)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span className="badge">{tx(col.status, lang)}</span>
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Users size={13} /> {col.membersCount}
-                  </span>
-                </div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{tx(col.name, lang)}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>{tx(col.partner, lang)}</div>
-              </button>
-            ))}
+        {isMobile ? (
+          mobileView === 'list' ? collabListPane : collabChatPane
+        ) : (
+          <div className="split-2">
+            {collabListPane}
+            {collabChatPane}
           </div>
-
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ fontWeight: 600 }}>{tx(activeCollab.name, lang)}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{tx(activeCollab.partner, lang)}</div>
-              </div>
-              <span className="badge badge-mid">{tx(activeCollab.status, lang)}</span>
-            </div>
-            <div style={{ flex: 1, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-surface-alt)' }}>
-              {activeCollab.messages.map((m) => (
-                <div
-                  key={m.id}
-                  style={{
-                    alignSelf: m.isMine ? 'flex-end' : 'flex-start',
-                    maxWidth: '78%',
-                    background: m.isMine ? 'var(--accent)' : 'var(--bg-surface)',
-                    color: m.isMine ? 'var(--accent-fg)' : 'var(--text-primary)',
-                    border: m.isMine ? 'none' : '1px solid var(--border)',
-                    borderRadius: 8,
-                    padding: '9px 12px',
-                  }}
-                >
-                  <div style={{ fontSize: 11, opacity: 0.75, marginBottom: 3 }}>{m.sender} · {m.time}</div>
-                  <div>{tx(m.text, lang)}</div>
-                </div>
-              ))}
-            </div>
-            <form onSubmit={handleSendCollab} style={{ padding: 12, borderTop: '1px solid var(--border)', display: 'flex', gap: 8 }}>
-              <input
-                className="input"
-                value={collabDraft}
-                onChange={(e) => setCollabDraft(e.target.value)}
-                placeholder={lang === 'ru' ? 'Сообщение участникам коллаба...' : 'Коллаб катышуучуларына билдирүү...'}
-              />
-              <button type="submit" className="btn btn-primary">{tx(UI.common.send, lang)}</button>
-            </form>
-          </div>
-        </div>
+        )}
       </div>
     );
   }
@@ -445,37 +524,60 @@ export const MessengerModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Контакт / Номер' : 'Байланыш / Номер'}</th>
-                <th>{lang === 'ru' ? 'Тип' : 'Түрү'}</th>
-                <th>{lang === 'ru' ? 'Длительность' : 'Узактыгы'}</th>
-                <th>{lang === 'ru' ? 'Время' : 'Убактысы'}</th>
-                <th>{tx(UI.common.comment, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredCalls.map((c) => (
-                <tr key={c.id}>
-                  <td style={{ fontWeight: 600 }}>{c.contact}</td>
-                  <td>
-                    <span className={`badge ${c.direction === 'missed' ? 'badge-dark' : ''}`}>
-                      {c.direction === 'incoming' && <PhoneIncoming size={12} />}
-                      {c.direction === 'outgoing' && <PhoneOutgoing size={12} />}
-                      {c.direction === 'missed' && <PhoneMissed size={12} />}
-                      {dirLabel(c.direction)}
-                    </span>
-                  </td>
-                  <td>{c.duration}</td>
-                  <td>{c.time}</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>{tx(c.note, lang)}</td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filteredCalls.map((c) => (
+              <div key={c.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <strong style={{ fontSize: 14 }}>{c.contact}</strong>
+                  <span className={`badge ${c.direction === 'missed' ? 'badge-dark' : ''}`}>
+                    {c.direction === 'incoming' && <PhoneIncoming size={12} />}
+                    {c.direction === 'outgoing' && <PhoneOutgoing size={12} />}
+                    {c.direction === 'missed' && <PhoneMissed size={12} />}
+                    {dirLabel(c.direction)}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{tx(c.note, lang)}</div>
+                <div className="mobile-record-meta">
+                  <span>{c.time}</span>
+                  <span>{c.duration}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Контакт / Номер' : 'Байланыш / Номер'}</th>
+                  <th>{lang === 'ru' ? 'Тип' : 'Түрү'}</th>
+                  <th>{lang === 'ru' ? 'Длительность' : 'Узактыгы'}</th>
+                  <th>{lang === 'ru' ? 'Время' : 'Убактысы'}</th>
+                  <th>{tx(UI.common.comment, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filteredCalls.map((c) => (
+                  <tr key={c.id}>
+                    <td style={{ fontWeight: 600 }}>{c.contact}</td>
+                    <td>
+                      <span className={`badge ${c.direction === 'missed' ? 'badge-dark' : ''}`}>
+                        {c.direction === 'incoming' && <PhoneIncoming size={12} />}
+                        {c.direction === 'outgoing' && <PhoneOutgoing size={12} />}
+                        {c.direction === 'missed' && <PhoneMissed size={12} />}
+                        {dirLabel(c.direction)}
+                      </span>
+                    </td>
+                    <td>{c.duration}</td>
+                    <td>{c.time}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{tx(c.note, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={callOpen}
@@ -521,6 +623,94 @@ export const MessengerModule: React.FC = () => {
       notify(lang === 'ru' ? `Ответ отправлен в ${activeThread.channel}` : `Жооп ${activeThread.channel} аркылуу жөнөтүлдү`);
     };
 
+    const openLineListCard = (
+      <div className="card" style={{ overflow: 'hidden' }}>
+        {openLines.map((ol) => (
+          <button
+            key={ol.id}
+            type="button"
+            onClick={() => {
+              setSelectedOpenLineId(ol.id);
+              if (isMobile) setMobileView('thread');
+            }}
+            style={{
+              width: '100%',
+              padding: '12px 14px',
+              border: 'none',
+              borderBottom: '1px solid var(--border)',
+              background: ol.id === activeThread.id ? 'var(--bg-well)' : 'transparent',
+              textAlign: 'left',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 600 }}>{ol.client}</span>
+              <span className="badge">{ol.channel}</span>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {tx(ol.messages[ol.messages.length - 1].text, lang)}
+            </div>
+          </button>
+        ))}
+      </div>
+    );
+
+    const openLineThreadPane = (
+      <div className={`card ${isMobile ? 'mobile-chat-pane' : ''}`} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            {isMobile && (
+              <button type="button" className="btn btn-sm" onClick={() => setMobileView('list')}>
+                <ArrowLeft size={14} />
+                {tx(UI.mobile.back, lang)}
+              </button>
+            )}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{activeThread.client}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                <MessageCircle size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                {activeThread.channel} · {lang === 'ru' ? 'Ожидание' : 'Күтүү'}: {activeThread.waitTime}
+              </div>
+            </div>
+          </div>
+          <span className="badge badge-dark">{activeThread.status === 'new' ? (lang === 'ru' ? 'Новый' : 'Жаңы') : (lang === 'ru' ? 'В работе' : 'Иштелүүдө')}</span>
+        </div>
+
+        <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-surface-alt)' }}>
+          {activeThread.messages.map((m) => (
+            <div
+              key={m.id}
+              style={{
+                alignSelf: m.isMine ? 'flex-end' : 'flex-start',
+                maxWidth: isMobile ? '86%' : '75%',
+                background: m.isMine ? 'var(--accent)' : 'var(--bg-surface)',
+                color: m.isMine ? 'var(--accent-fg)' : 'var(--text-primary)',
+                border: m.isMine ? 'none' : '1px solid var(--border)',
+                borderRadius: 8,
+                padding: '9px 12px',
+              }}
+            >
+              <div style={{ fontSize: 11, opacity: 0.75, marginBottom: 3 }}>{m.sender} · {m.time}</div>
+              <div>{tx(m.text, lang)}</div>
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={handleReply} style={{ padding: 12, borderTop: '1px solid var(--border)', display: 'flex', gap: 8 }}>
+          <input
+            className="input"
+            value={openLineDraft}
+            onChange={(e) => setOpenLineDraft(e.target.value)}
+            placeholder={lang === 'ru' ? `Ответить клиенту в ${activeThread.channel}...` : `Кардарга ${activeThread.channel} аркылуу жооп берүү...`}
+          />
+          <button type="submit" className="btn btn-primary" aria-label={tx(UI.common.send, lang)}>
+            <Send size={14} />
+            {!isMobile && tx(UI.common.send, lang)}
+          </button>
+        </form>
+      </div>
+    );
+
     return (
       <div>
         <div className="page-header">
@@ -532,77 +722,14 @@ export const MessengerModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="split-2">
-          <div className="card" style={{ overflow: 'hidden' }}>
-            {openLines.map((ol) => (
-              <button
-                key={ol.id}
-                type="button"
-                onClick={() => setSelectedOpenLineId(ol.id)}
-                style={{
-                  width: '100%',
-                  padding: '12px 14px',
-                  border: 'none',
-                  borderBottom: '1px solid var(--border)',
-                  background: ol.id === activeThread.id ? 'var(--bg-well)' : 'transparent',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 600 }}>{ol.client}</span>
-                  <span className="badge">{ol.channel}</span>
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-                  {tx(ol.messages[ol.messages.length - 1].text, lang)}
-                </div>
-              </button>
-            ))}
+        {isMobile ? (
+          mobileView === 'list' ? openLineListCard : openLineThreadPane
+        ) : (
+          <div className="split-2">
+            {openLineListCard}
+            {openLineThreadPane}
           </div>
-
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ fontWeight: 600 }}>{activeThread.client}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  <MessageCircle size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                  {activeThread.channel} · {lang === 'ru' ? 'Ожидание' : 'Күтүү'}: {activeThread.waitTime}
-                </div>
-              </div>
-              <span className="badge badge-dark">{activeThread.status === 'new' ? (lang === 'ru' ? 'Новый' : 'Жаңы') : (lang === 'ru' ? 'В работе' : 'Иштелүүдө')}</span>
-            </div>
-
-            <div style={{ flex: 1, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-surface-alt)' }}>
-              {activeThread.messages.map((m) => (
-                <div
-                  key={m.id}
-                  style={{
-                    alignSelf: m.isMine ? 'flex-end' : 'flex-start',
-                    maxWidth: '75%',
-                    background: m.isMine ? 'var(--accent)' : 'var(--bg-surface)',
-                    color: m.isMine ? 'var(--accent-fg)' : 'var(--text-primary)',
-                    border: m.isMine ? 'none' : '1px solid var(--border)',
-                    borderRadius: 8,
-                    padding: '9px 12px',
-                  }}
-                >
-                  <div style={{ fontSize: 11, opacity: 0.75, marginBottom: 3 }}>{m.sender} · {m.time}</div>
-                  <div>{tx(m.text, lang)}</div>
-                </div>
-              ))}
-            </div>
-
-            <form onSubmit={handleReply} style={{ padding: 12, borderTop: '1px solid var(--border)', display: 'flex', gap: 8 }}>
-              <input
-                className="input"
-                value={openLineDraft}
-                onChange={(e) => setOpenLineDraft(e.target.value)}
-                placeholder={lang === 'ru' ? `Ответить клиенту в ${activeThread.channel}...` : `Кардарга ${activeThread.channel} аркылуу жооп берүү...`}
-              />
-              <button type="submit" className="btn btn-primary">{tx(UI.common.send, lang)}</button>
-            </form>
-          </div>
-        </div>
+        )}
       </div>
     );
   }
@@ -633,6 +760,7 @@ export const MessengerModule: React.FC = () => {
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 12,
+              flexWrap: 'wrap',
               background: n.read ? 'var(--bg-surface)' : 'var(--bg-surface-alt)',
               borderColor: n.read ? 'var(--border)' : 'var(--border-strong)',
             }}

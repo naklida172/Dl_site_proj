@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { CalendarCheck, Clock, Plus, UserPlus } from 'lucide-react';
+import { CalendarCheck, Clock, Phone, Plus, UserPlus } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { Modal } from '../Layout/Modal';
@@ -22,6 +23,8 @@ export const BookingModule: React.FC = () => {
     notify,
   } = useAppData();
 
+  const isMobile = useIsMobile();
+  const [selectedResourceId, setSelectedResourceId] = useState<string>('');
   const [bookModal, setBookModal] = useState(false);
   const [bClient, setBClient] = useState('');
   const [bPhone, setBPhone] = useState('+996 555 ');
@@ -84,52 +87,116 @@ export const BookingModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap" style={{ marginBottom: 16 }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Время' : 'Убакыт'}</th>
-                {resources.map((r) => (
-                  <th key={r.id}>{r.name}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {TIME_SLOTS.map((slot) => (
-                <tr key={slot}>
-                  <td style={{ fontWeight: 600, width: 88 }}>{slot}</td>
-                  {resources.map((res) => {
-                    const hit = filteredBookings.find((b) => b.resourceId === res.id && b.time === slot);
+        {isMobile ? (
+          <div style={{ marginBottom: 16 }}>
+            <div className="hscroll-strip" style={{ marginBottom: 12 }}>
+              {resources.map((res) => {
+                const currentId = selectedResourceId || resources[0]?.id;
+                const active = currentId === res.id;
+                return (
+                  <button
+                    key={res.id}
+                    type="button"
+                    className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
+                    onClick={() => setSelectedResourceId(res.id)}
+                  >
+                    {res.name}
+                  </button>
+                );
+              })}
+            </div>
+            {(() => {
+              const activeRes = resources.find((r) => r.id === selectedResourceId) || resources[0];
+              if (!activeRes) return null;
+              return (
+                <div className="mobile-record-list">
+                  {TIME_SLOTS.map((slot) => {
+                    const hit = filteredBookings.find((b) => b.resourceId === activeRes.id && b.time === slot);
                     return (
-                      <td key={res.id}>
+                      <div key={slot} className="mobile-record-card">
+                        <div className="mobile-record-head">
+                          <div className="mobile-record-title">{slot}</div>
+                          <span className={`badge ${hit ? 'badge-dark' : ''}`}>
+                            {hit ? (lang === 'ru' ? 'Занято' : 'Ээленген') : (lang === 'ru' ? 'Свободно' : 'Бош')}
+                          </span>
+                        </div>
                         {hit ? (
-                          <div style={{ padding: '6px 9px', borderRadius: 6, background: 'var(--bg-well)', border: '1px solid var(--border-strong)' }}>
-                            <div style={{ fontWeight: 600, fontSize: 12.5 }}>{hit.client}</div>
-                            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{tx(hit.service, lang)}</div>
+                          <div className="mobile-record-meta">
+                            <span><strong>{hit.client}</strong></span>
+                            <span>{tx(hit.service, lang)}</span>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            style={{ opacity: res.active ? 0.75 : 0.35 }}
-                            disabled={!res.active}
-                            onClick={() => {
-                              setBResId(res.id);
-                              setBTime(slot);
-                              setBookModal(true);
-                            }}
-                          >
-                            + {lang === 'ru' ? 'Свободно' : 'Бош'}
-                          </button>
+                          <div className="mobile-record-actions">
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ width: '100%', opacity: activeRes.active ? 1 : 0.45 }}
+                              disabled={!activeRes.active}
+                              onClick={() => {
+                                setBResId(activeRes.id);
+                                setBTime(slot);
+                                setBookModal(true);
+                              }}
+                            >
+                              + {lang === 'ru' ? 'Записать на это время' : 'Бул убакытка жазуу'}
+                            </button>
+                          </div>
                         )}
-                      </td>
+                      </div>
                     );
                   })}
+                </div>
+              );
+            })()}
+          </div>
+        ) : (
+          <div className="table-wrap" style={{ marginBottom: 16 }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Время' : 'Убакыт'}</th>
+                  {resources.map((r) => (
+                    <th key={r.id}>{r.name}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {TIME_SLOTS.map((slot) => (
+                  <tr key={slot}>
+                    <td style={{ fontWeight: 600, width: 88 }}>{slot}</td>
+                    {resources.map((res) => {
+                      const hit = filteredBookings.find((b) => b.resourceId === res.id && b.time === slot);
+                      return (
+                        <td key={res.id}>
+                          {hit ? (
+                            <div style={{ padding: '6px 9px', borderRadius: 6, background: 'var(--bg-well)', border: '1px solid var(--border-strong)' }}>
+                              <div style={{ fontWeight: 600, fontSize: 12.5 }}>{hit.client}</div>
+                              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{tx(hit.service, lang)}</div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ opacity: res.active ? 0.75 : 0.35 }}
+                              disabled={!res.active}
+                              onClick={() => {
+                                setBResId(res.id);
+                                setBTime(slot);
+                                setBookModal(true);
+                              }}
+                            >
+                              + {lang === 'ru' ? 'Свободно' : 'Бош'}
+                            </button>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={bookModal}
@@ -250,30 +317,47 @@ export const BookingModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{tx(UI.common.name, lang)}</th>
-                <th>{lang === 'ru' ? 'Категория' : 'Категория'}</th>
-                <th>{lang === 'ru' ? 'Длительность' : 'Узактыгы'}</th>
-                <th>{lang === 'ru' ? 'Стоимость' : 'Баасы'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {services.map((s) => (
-                <tr key={s.id}>
-                  <td style={{ fontWeight: 600 }}>{tx(s.name, lang)}</td>
-                  <td><span className="badge">{tx(s.category, lang)}</span></td>
-                  <td>{s.durationMin} {lang === 'ru' ? 'мин' : 'мүн'}</td>
-                  <td style={{ fontWeight: 600 }}>
-                    {s.price === 0 ? (lang === 'ru' ? 'Бесплатно' : 'Акысыз') : formatSom(s.price, lang)}
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {services.map((s) => (
+              <div key={s.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{tx(s.name, lang)}</div>
+                  <span className="badge">{tx(s.category, lang)}</span>
+                </div>
+                <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                  <span>{s.durationMin} {lang === 'ru' ? 'мин' : 'мүн'}</span>
+                  <strong>{s.price === 0 ? (lang === 'ru' ? 'Бесплатно' : 'Акысыз') : formatSom(s.price, lang)}</strong>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{tx(UI.common.name, lang)}</th>
+                  <th>{lang === 'ru' ? 'Категория' : 'Категория'}</th>
+                  <th>{lang === 'ru' ? 'Длительность' : 'Узактыгы'}</th>
+                  <th>{lang === 'ru' ? 'Стоимость' : 'Баасы'}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {services.map((s) => (
+                  <tr key={s.id}>
+                    <td style={{ fontWeight: 600 }}>{tx(s.name, lang)}</td>
+                    <td><span className="badge">{tx(s.category, lang)}</span></td>
+                    <td>{s.durationMin} {lang === 'ru' ? 'мин' : 'мүн'}</td>
+                    <td style={{ fontWeight: 600 }}>
+                      {s.price === 0 ? (lang === 'ru' ? 'Бесплатно' : 'Акысыз') : formatSom(s.price, lang)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={srvModal}
@@ -325,6 +409,42 @@ export const BookingModule: React.FC = () => {
 
         {waitlist.length === 0 ? (
           <div className="empty-state">{lang === 'ru' ? 'Лист ожидания пуст' : 'Күтүү тизмеси бош'}</div>
+        ) : isMobile ? (
+          <div className="mobile-record-list">
+            {waitlist.map((w) => (
+              <div key={w.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{w.client}</div>
+                  <span className="badge badge-mid">{w.preferredTime}</span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{tx(w.service, lang)}</span>
+                  <a href={`tel:${w.phone.replace(/[^\d+]/g, '')}`} style={{ color: 'var(--text-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Phone size={12} /> {w.phone}
+                  </a>
+                </div>
+                {tx(w.note, lang) && (
+                  <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 6 }}>
+                    {tx(w.note, lang)}
+                  </div>
+                )}
+                <div className="mobile-record-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    style={{ width: '100%' }}
+                    onClick={() => {
+                      promoteWaitlist(w.id);
+                      notify(lang === 'ru' ? 'Клиент перенесён в расписание' : 'Кардар жүгүртмөгө жазылды');
+                    }}
+                  >
+                    <UserPlus size={13} />
+                    {lang === 'ru' ? 'Записать' : 'Жазуу'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="table-wrap">
             <table className="data-table">

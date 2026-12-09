@@ -24,6 +24,7 @@ export interface TabDef {
 export interface ModuleDef {
   id: ModuleId;
   label: { ru: string; ky: string };
+  shortLabel?: { ru: string; ky: string };
   icon: string;
   tabs: TabDef[];
 }

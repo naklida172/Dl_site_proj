@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckSquare, Plus, Square } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { TaskPriority, TaskStage } from '../../types';
@@ -24,6 +25,7 @@ export const TasksModule: React.FC = () => {
     notify,
   } = useAppData();
 
+  const isMobile = useIsMobile();
   const [listFilter, setListFilter] = useState<'all' | 'in_progress' | 'review' | 'overdue' | 'done'>('all');
   const [taskModal, setTaskModal] = useState(false);
   const [tTitle, setTTitle] = useState('');
@@ -100,58 +102,98 @@ export const TasksModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th style={{ width: 38 }} />
-                <th>{lang === 'ru' ? 'Задача' : 'Тапшырма'}</th>
-                <th>{lang === 'ru' ? 'Исполнитель' : 'Аткаруучу'}</th>
-                <th>{lang === 'ru' ? 'Проект' : 'Долбоор'}</th>
-                <th>{lang === 'ru' ? 'Приоритет' : 'Артыкчылыгы'}</th>
-                <th>{lang === 'ru' ? 'Крайний срок' : 'Акыркы мөөнөт'}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((t) => {
-                const isDone = t.stage === 'done';
-                return (
-                  <tr key={t.id}>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-icon"
-                        style={{ border: 'none', background: 'transparent' }}
-                        onClick={() => toggleTaskDone(t.id)}
-                      >
-                        {isDone ? <CheckSquare size={17} /> : <Square size={17} />}
-                      </button>
-                    </td>
-                    <td style={{ fontWeight: 500, textDecoration: isDone ? 'line-through' : 'none', color: isDone ? 'var(--text-muted)' : 'var(--text-primary)' }}>
-                      {tx(t.title, lang)}
-                    </td>
-                    <td>{t.assignee}</td>
-                    <td style={{ color: 'var(--text-secondary)' }}>{tx(t.project, lang)}</td>
-                    <td>
-                      <span className={`badge ${t.priority === 'high' ? 'badge-dark' : ''}`}>
-                        {tx(UI.priorities[t.priority], lang)}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`badge ${t.overdue && !isDone ? 'badge-dark' : ''}`}>
-                        {t.deadline}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="badge badge-mid">{tx(UI.taskStages[t.stage], lang)}</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filtered.map((t) => {
+              const isDone = t.stage === 'done';
+              return (
+                <div key={t.id} className="mobile-record-card">
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                    <button
+                      type="button"
+                      className="btn btn-icon"
+                      style={{ border: 'none', background: 'transparent', width: 28, height: 28, flexShrink: 0 }}
+                      onClick={() => toggleTaskDone(t.id)}
+                    >
+                      {isDone ? <CheckSquare size={18} /> : <Square size={18} />}
+                    </button>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, textDecoration: isDone ? 'line-through' : 'none', color: isDone ? 'var(--text-muted)' : 'var(--text-primary)' }}>
+                        {tx(t.title, lang)}
+                      </div>
+                      <div className="mobile-record-meta" style={{ marginTop: 6 }}>
+                        <span>{t.assignee}</span>
+                        <span>{tx(t.project, lang)}</span>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                        <span className={`badge ${t.priority === 'high' ? 'badge-dark' : ''}`}>
+                          {tx(UI.priorities[t.priority], lang)}
+                        </span>
+                        <span className={`badge ${t.overdue && !isDone ? 'badge-dark' : ''}`}>
+                          {t.deadline}
+                        </span>
+                        <span className="badge badge-mid">{tx(UI.taskStages[t.stage], lang)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 38 }} />
+                  <th>{lang === 'ru' ? 'Задача' : 'Тапшырма'}</th>
+                  <th>{lang === 'ru' ? 'Исполнитель' : 'Аткаруучу'}</th>
+                  <th>{lang === 'ru' ? 'Проект' : 'Долбоор'}</th>
+                  <th>{lang === 'ru' ? 'Приоритет' : 'Артыкчылыгы'}</th>
+                  <th>{lang === 'ru' ? 'Крайний срок' : 'Акыркы мөөнөт'}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((t) => {
+                  const isDone = t.stage === 'done';
+                  return (
+                    <tr key={t.id}>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-icon"
+                          style={{ border: 'none', background: 'transparent' }}
+                          onClick={() => toggleTaskDone(t.id)}
+                        >
+                          {isDone ? <CheckSquare size={17} /> : <Square size={17} />}
+                        </button>
+                      </td>
+                      <td style={{ fontWeight: 500, textDecoration: isDone ? 'line-through' : 'none', color: isDone ? 'var(--text-muted)' : 'var(--text-primary)' }}>
+                        {tx(t.title, lang)}
+                      </td>
+                      <td>{t.assignee}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{tx(t.project, lang)}</td>
+                      <td>
+                        <span className={`badge ${t.priority === 'high' ? 'badge-dark' : ''}`}>
+                          {tx(UI.priorities[t.priority], lang)}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`badge ${t.overdue && !isDone ? 'badge-dark' : ''}`}>
+                          {t.deadline}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="badge badge-mid">{tx(UI.taskStages[t.stage], lang)}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={taskModal}
@@ -522,35 +564,57 @@ export const TasksModule: React.FC = () => {
         </div>
       </div>
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-              <th>{lang === 'ru' ? 'Отдел' : 'Бөлүм'}</th>
-              <th>{lang === 'ru' ? 'Назначено' : 'Дайындалды'}</th>
-              <th>{lang === 'ru' ? 'Эффективность' : 'Натыйжалуулук'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.map(({ emp, count, eff }) => (
-              <tr key={emp.id}>
-                <td style={{ fontWeight: 600 }}>{emp.name}</td>
-                <td style={{ color: 'var(--text-secondary)' }}>{tx(emp.department, lang)}</td>
-                <td>{count}</td>
-                <td style={{ width: 240 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div className="bar-track" style={{ flex: 1 }}>
-                      <div className="bar-fill" style={{ width: `${eff}%` }} />
-                    </div>
-                    <strong style={{ width: 38 }}>{eff}%</strong>
-                  </div>
-                </td>
+      {isMobile ? (
+        <div className="mobile-record-list">
+          {stats.map(({ emp, count, eff }) => (
+            <div key={emp.id} className="mobile-record-card">
+              <div className="mobile-record-head">
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{emp.name}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{tx(emp.department, lang)}</div>
+                </div>
+                <span className="badge">{count} {lang === 'ru' ? 'зад.' : 'тап.'}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="bar-track" style={{ flex: 1 }}>
+                  <div className="bar-fill" style={{ width: `${eff}%` }} />
+                </div>
+                <strong style={{ width: 38, textAlign: 'right' }}>{eff}%</strong>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
+                <th>{lang === 'ru' ? 'Отдел' : 'Бөлүм'}</th>
+                <th>{lang === 'ru' ? 'Назначено' : 'Дайындалды'}</th>
+                <th>{lang === 'ru' ? 'Эффективность' : 'Натыйжалуулук'}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {stats.map(({ emp, count, eff }) => (
+                <tr key={emp.id}>
+                  <td style={{ fontWeight: 600 }}>{emp.name}</td>
+                  <td style={{ color: 'var(--text-secondary)' }}>{tx(emp.department, lang)}</td>
+                  <td>{count}</td>
+                  <td style={{ width: 240 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div className="bar-track" style={{ flex: 1 }}>
+                        <div className="bar-fill" style={{ width: `${eff}%` }} />
+                      </div>
+                      <strong style={{ width: 38 }}>{eff}%</strong>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

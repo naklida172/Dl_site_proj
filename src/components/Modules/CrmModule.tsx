@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Mail, Phone, Plus, RefreshCw } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { DealStage, SmartProcessItem } from '../../types';
@@ -33,6 +34,7 @@ export const CrmModule: React.FC = () => {
     notify,
   } = useAppData();
 
+  const isMobile = useIsMobile();
   const [dealView, setDealView] = useState<'kanban' | 'list'>('kanban');
   const [dealModal, setDealModal] = useState(false);
   const [dTitle, setDTitle] = useState('');
@@ -172,6 +174,25 @@ export const CrmModule: React.FC = () => {
               );
             })}
           </div>
+        ) : isMobile ? (
+          <div className="mobile-record-list">
+            {filtered.map((d) => (
+              <div key={d.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{tx(d.title, lang)}</div>
+                  <span className="badge badge-mid">{tx(UI.dealStages[d.stage], lang)}</span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{d.company} ({d.client})</span>
+                  <span>{d.responsible}</span>
+                </div>
+                <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 8 }}>
+                  <strong>{formatSom(d.amount, lang)}</strong>
+                  <span>{d.date}</span>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="table-wrap">
             <table className="data-table">
@@ -285,54 +306,94 @@ export const CrmModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Обращение' : 'Кайрылуу'}</th>
-                <th>{tx(UI.common.client, lang)}</th>
-                <th>{tx(UI.common.phone, lang)}</th>
-                <th>{lang === 'ru' ? 'Источник' : 'Булагы'}</th>
-                <th>{tx(UI.common.amount, lang)}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-                <th>{tx(UI.common.actions, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((l) => (
-                <tr key={l.id}>
-                  <td style={{ fontWeight: 600 }}>{tx(l.title, lang)}</td>
-                  <td>{l.name}</td>
-                  <td>{l.phone}</td>
-                  <td><span className="badge">{tx(l.source, lang)}</span></td>
-                  <td style={{ fontWeight: 600 }}>{formatSom(l.amount, lang)}</td>
-                  <td>
-                    <span className={`badge ${l.status === 'converted' ? 'badge-dark' : 'badge-mid'}`}>
-                      {tx(UI.leadStatuses[l.status], lang)}
-                    </span>
-                  </td>
-                  <td>
-                    {l.status !== 'converted' ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          convertLeadToDeal(l.id);
-                          notify(lang === 'ru' ? 'Лид конвертирован в сделку' : 'Лид бүтүмгө өткөрүлдү');
-                        }}
-                      >
-                        <RefreshCw size={12} />
-                        {lang === 'ru' ? 'В сделку' : 'Бүтүмгө'}
-                      </button>
-                    ) : (
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>—</span>
-                    )}
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filtered.map((l) => (
+              <div key={l.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{tx(l.title, lang)}</div>
+                  <span className={`badge ${l.status === 'converted' ? 'badge-dark' : 'badge-mid'}`}>
+                    {tx(UI.leadStatuses[l.status], lang)}
+                  </span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{l.name}</span>
+                  <span className="badge">{tx(l.source, lang)}</span>
+                </div>
+                <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                  <a href={`tel:${l.phone.replace(/[^\d+]/g, '')}`} style={{ color: 'var(--text-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Phone size={12} /> {l.phone}
+                  </a>
+                  <strong>{formatSom(l.amount, lang)}</strong>
+                </div>
+                {l.status !== 'converted' && (
+                  <div className="mobile-record-actions">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        convertLeadToDeal(l.id);
+                        notify(lang === 'ru' ? 'Лид конвертирован в сделку' : 'Лид бүтүмгө өткөрүлдү');
+                      }}
+                    >
+                      <RefreshCw size={12} />
+                      {lang === 'ru' ? 'В сделку' : 'Бүтүмгө'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Обращение' : 'Кайрылуу'}</th>
+                  <th>{tx(UI.common.client, lang)}</th>
+                  <th>{tx(UI.common.phone, lang)}</th>
+                  <th>{lang === 'ru' ? 'Источник' : 'Булагы'}</th>
+                  <th>{tx(UI.common.amount, lang)}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
+                  <th>{tx(UI.common.actions, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filtered.map((l) => (
+                  <tr key={l.id}>
+                    <td style={{ fontWeight: 600 }}>{tx(l.title, lang)}</td>
+                    <td>{l.name}</td>
+                    <td>{l.phone}</td>
+                    <td><span className="badge">{tx(l.source, lang)}</span></td>
+                    <td style={{ fontWeight: 600 }}>{formatSom(l.amount, lang)}</td>
+                    <td>
+                      <span className={`badge ${l.status === 'converted' ? 'badge-dark' : 'badge-mid'}`}>
+                        {tx(UI.leadStatuses[l.status], lang)}
+                      </span>
+                    </td>
+                    <td>
+                      {l.status !== 'converted' ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            convertLeadToDeal(l.id);
+                            notify(lang === 'ru' ? 'Лид конвертирован в сделку' : 'Лид бүтүмгө өткөрүлдү');
+                          }}
+                        >
+                          <RefreshCw size={12} />
+                          {lang === 'ru' ? 'В сделку' : 'Бүтүмгө'}
+                        </button>
+                      ) : (
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={leadModal}
@@ -427,33 +488,83 @@ export const CrmModule: React.FC = () => {
         </div>
 
         {clientTab === 'contacts' ? (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{lang === 'ru' ? 'ФИО' : 'Аты-жөнү'}</th>
-                  <th>{lang === 'ru' ? 'Должность' : 'Кызматы'}</th>
-                  <th>{lang === 'ru' ? 'Компания' : 'Компания'}</th>
-                  <th>{tx(UI.common.phone, lang)}</th>
-                  <th>Email</th>
-                  <th>{lang === 'ru' ? 'Сделки' : 'Бүтүмдөр'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contacts
-                  .filter((c) => !q || c.name.toLowerCase().includes(q) || c.company.toLowerCase().includes(q))
-                  .map((c) => (
-                    <tr key={c.id}>
-                      <td style={{ fontWeight: 600 }}>{c.name}</td>
-                      <td style={{ color: 'var(--text-secondary)' }}>{tx(c.position, lang)}</td>
-                      <td>{c.company}</td>
-                      <td>{c.phone}</td>
-                      <td>{c.email}</td>
-                      <td><span className="badge">{c.dealsCount}</span></td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+          isMobile ? (
+            <div className="mobile-record-list">
+              {contacts
+                .filter((c) => !q || c.name.toLowerCase().includes(q) || c.company.toLowerCase().includes(q))
+                .map((c) => (
+                  <div key={c.id} className="mobile-record-card">
+                    <div className="mobile-record-head">
+                      <div className="mobile-record-title">{c.name}</div>
+                      <span className="badge">{c.dealsCount} {lang === 'ru' ? 'сд.' : 'бүт.'}</span>
+                    </div>
+                    <div className="mobile-record-meta">
+                      <span>{tx(c.position, lang)}</span>
+                      <span>{c.company}</span>
+                    </div>
+                    <div className="mobile-record-actions">
+                      <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="btn btn-sm">
+                        <Phone size={12} /> {c.phone}
+                      </a>
+                      <a href={`mailto:${c.email}`} className="btn btn-sm">
+                        <Mail size={12} /> Email
+                      </a>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{lang === 'ru' ? 'ФИО' : 'Аты-жөнү'}</th>
+                    <th>{lang === 'ru' ? 'Должность' : 'Кызматы'}</th>
+                    <th>{lang === 'ru' ? 'Компания' : 'Компания'}</th>
+                    <th>{tx(UI.common.phone, lang)}</th>
+                    <th>Email</th>
+                    <th>{lang === 'ru' ? 'Сделки' : 'Бүтүмдөр'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {contacts
+                    .filter((c) => !q || c.name.toLowerCase().includes(q) || c.company.toLowerCase().includes(q))
+                    .map((c) => (
+                      <tr key={c.id}>
+                        <td style={{ fontWeight: 600 }}>{c.name}</td>
+                        <td style={{ color: 'var(--text-secondary)' }}>{tx(c.position, lang)}</td>
+                        <td>{c.company}</td>
+                        <td>{c.phone}</td>
+                        <td>{c.email}</td>
+                        <td><span className="badge">{c.dealsCount}</span></td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : isMobile ? (
+          <div className="mobile-record-list">
+            {companies
+              .filter((c) => !q || c.name.toLowerCase().includes(q))
+              .map((c) => (
+                <div key={c.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div className="mobile-record-title">{c.name}</div>
+                    <strong>{formatSom(c.revenue, lang)}</strong>
+                  </div>
+                  <div className="mobile-record-meta">
+                    <span>{tx(c.industry, lang)}</span>
+                    <span>{tx(c.city, lang)}</span>
+                  </div>
+                  <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                    <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} style={{ color: 'var(--text-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Phone size={12} /> {c.phone}
+                    </a>
+                    <span>{c.responsible}</span>
+                  </div>
+                </div>
+              ))}
           </div>
         ) : (
           <div className="table-wrap">
@@ -557,32 +668,54 @@ export const CrmModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Артикул' : 'Артикул'}</th>
-                <th>{tx(UI.common.name, lang)}</th>
-                <th>{lang === 'ru' ? 'Категория' : 'Категория'}</th>
-                <th>{lang === 'ru' ? 'Цена' : 'Баасы'}</th>
-                <th>{lang === 'ru' ? 'Остаток' : 'Калдык'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products
-                .filter((p) => !q || tx(p.name, lang).toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
-                .map((p) => (
-                  <tr key={p.id}>
-                    <td><span className="badge">{p.sku}</span></td>
-                    <td style={{ fontWeight: 600 }}>{tx(p.name, lang)}</td>
-                    <td style={{ color: 'var(--text-secondary)' }}>{tx(p.category, lang)}</td>
-                    <td style={{ fontWeight: 600 }}>{formatSom(p.price, lang)}</td>
-                    <td>{p.stock} {tx(p.unit, lang)}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {products
+              .filter((p) => !q || tx(p.name, lang).toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+              .map((p) => (
+                <div key={p.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div className="mobile-record-title">{tx(p.name, lang)}</div>
+                    <span className="badge">{p.sku}</span>
+                  </div>
+                  <div className="mobile-record-meta">
+                    <span>{tx(p.category, lang)}</span>
+                    <span>{p.stock} {tx(p.unit, lang)}</span>
+                  </div>
+                  <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                    <strong>{formatSom(p.price, lang)}</strong>
+                  </div>
+                </div>
+              ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Артикул' : 'Артикул'}</th>
+                  <th>{tx(UI.common.name, lang)}</th>
+                  <th>{lang === 'ru' ? 'Категория' : 'Категория'}</th>
+                  <th>{lang === 'ru' ? 'Цена' : 'Баасы'}</th>
+                  <th>{lang === 'ru' ? 'Остаток' : 'Калдык'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products
+                  .filter((p) => !q || tx(p.name, lang).toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+                  .map((p) => (
+                    <tr key={p.id}>
+                      <td><span className="badge">{p.sku}</span></td>
+                      <td style={{ fontWeight: 600 }}>{tx(p.name, lang)}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{tx(p.category, lang)}</td>
+                      <td style={{ fontWeight: 600 }}>{formatSom(p.price, lang)}</td>
+                      <td>{p.stock} {tx(p.unit, lang)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={prodModal}
@@ -660,43 +793,72 @@ export const CrmModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>№</th>
-                <th>{lang === 'ru' ? 'Назначение' : 'Максаты'}</th>
-                <th>{tx(UI.common.client, lang)}</th>
-                <th>{tx(UI.common.amount, lang)}</th>
-                <th>{tx(UI.common.date, lang)}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices
-                .filter((i) => !q || i.number.toLowerCase().includes(q) || tx(i.title, lang).toLowerCase().includes(q))
-                .map((i) => (
-                  <tr key={i.id}>
-                    <td><strong>{i.number}</strong></td>
-                    <td>{tx(i.title, lang)}</td>
-                    <td>{i.client}</td>
-                    <td style={{ fontWeight: 600 }}>{formatSom(i.amount, lang)}</td>
-                    <td>{i.date}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className={`badge ${i.status === 'paid' ? 'badge-dark' : 'badge-mid'}`}
-                        style={{ border: 'none', cursor: 'pointer' }}
-                        onClick={() => toggleInvoiceStatus(i.id)}
-                      >
-                        {tx(UI.invoiceStatuses[i.status], lang)}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {invoices
+              .filter((i) => !q || i.number.toLowerCase().includes(q) || tx(i.title, lang).toLowerCase().includes(q))
+              .map((i) => (
+                <div key={i.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div className="mobile-record-title">{i.number} · {tx(i.title, lang)}</div>
+                    <button
+                      type="button"
+                      className={`badge ${i.status === 'paid' ? 'badge-dark' : 'badge-mid'}`}
+                      style={{ border: 'none', cursor: 'pointer', flexShrink: 0 }}
+                      onClick={() => toggleInvoiceStatus(i.id)}
+                    >
+                      {tx(UI.invoiceStatuses[i.status], lang)}
+                    </button>
+                  </div>
+                  <div className="mobile-record-meta">
+                    <span>{i.client}</span>
+                    <span>{i.date}</span>
+                  </div>
+                  <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                    <strong>{formatSom(i.amount, lang)}</strong>
+                  </div>
+                </div>
+              ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>№</th>
+                  <th>{lang === 'ru' ? 'Назначение' : 'Максаты'}</th>
+                  <th>{tx(UI.common.client, lang)}</th>
+                  <th>{tx(UI.common.amount, lang)}</th>
+                  <th>{tx(UI.common.date, lang)}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoices
+                  .filter((i) => !q || i.number.toLowerCase().includes(q) || tx(i.title, lang).toLowerCase().includes(q))
+                  .map((i) => (
+                    <tr key={i.id}>
+                      <td><strong>{i.number}</strong></td>
+                      <td>{tx(i.title, lang)}</td>
+                      <td>{i.client}</td>
+                      <td style={{ fontWeight: 600 }}>{formatSom(i.amount, lang)}</td>
+                      <td>{i.date}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`badge ${i.status === 'paid' ? 'badge-dark' : 'badge-mid'}`}
+                          style={{ border: 'none', cursor: 'pointer' }}
+                          onClick={() => toggleInvoiceStatus(i.id)}
+                        >
+                          {tx(UI.invoiceStatuses[i.status], lang)}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={invModal}
@@ -846,30 +1008,50 @@ export const CrmModule: React.FC = () => {
         </div>
       </div>
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>{tx(UI.common.name, lang)}</th>
-              <th>{lang === 'ru' ? 'Стадия' : 'Баскыч'}</th>
-              <th>{lang === 'ru' ? 'Инициатор' : 'Демилгечи'}</th>
-              <th>{tx(UI.common.amount, lang)}</th>
-              <th>{tx(UI.common.date, lang)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleSmart.map((item) => (
-              <tr key={item.id}>
-                <td style={{ fontWeight: 600 }}>{tx(item.title, lang)}</td>
-                <td><span className="badge badge-mid">{tx(item.stage, lang)}</span></td>
-                <td>{item.initiator}</td>
-                <td style={{ fontWeight: 600 }}>{formatSom(item.amount, lang)}</td>
-                <td>{item.date}</td>
+      {isMobile ? (
+        <div className="mobile-record-list">
+          {visibleSmart.map((item) => (
+            <div key={item.id} className="mobile-record-card">
+              <div className="mobile-record-head">
+                <div className="mobile-record-title">{tx(item.title, lang)}</div>
+                <span className="badge badge-mid">{tx(item.stage, lang)}</span>
+              </div>
+              <div className="mobile-record-meta">
+                <span>{item.initiator}</span>
+                <span>{item.date}</span>
+              </div>
+              <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                <strong>{formatSom(item.amount, lang)}</strong>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{tx(UI.common.name, lang)}</th>
+                <th>{lang === 'ru' ? 'Стадия' : 'Баскыч'}</th>
+                <th>{lang === 'ru' ? 'Инициатор' : 'Демилгечи'}</th>
+                <th>{tx(UI.common.amount, lang)}</th>
+                <th>{tx(UI.common.date, lang)}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {visibleSmart.map((item) => (
+                <tr key={item.id}>
+                  <td style={{ fontWeight: 600 }}>{tx(item.title, lang)}</td>
+                  <td><span className="badge badge-mid">{tx(item.stage, lang)}</span></td>
+                  <td>{item.initiator}</td>
+                  <td style={{ fontWeight: 600 }}>{formatSom(item.amount, lang)}</td>
+                  <td>{item.date}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <Modal
         open={smartModal}

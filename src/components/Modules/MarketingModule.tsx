@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, Plus } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { CampaignItem, MarketingTemplate } from '../../types';
@@ -20,6 +21,7 @@ export const MarketingModule: React.FC = () => {
     notify,
   } = useAppData();
 
+  const isMobile = useIsMobile();
   const [cmpModal, setCmpModal] = useState(false);
   const [cName, setCName] = useState('');
   const [cChannel, setCChannel] = useState<CampaignItem['channel']>('WhatsApp');
@@ -68,42 +70,69 @@ export const MarketingModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{tx(UI.common.name, lang)}</th>
-                <th>{lang === 'ru' ? 'Канал' : 'Канал'}</th>
-                <th>{lang === 'ru' ? 'Сегмент' : 'Сегмент'}</th>
-                <th>{lang === 'ru' ? 'Получателей' : 'Алуучулар'}</th>
-                <th>Open / Click</th>
-                <th>{tx(UI.common.date, lang)}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {campaigns
-                .filter((c) => !q || tx(c.name, lang).toLowerCase().includes(q))
-                .map((c) => (
-                  <tr key={c.id}>
-                    <td style={{ fontWeight: 600 }}>{tx(c.name, lang)}</td>
-                    <td><span className="badge">{c.channel}</span></td>
-                    <td>{tx(c.segment, lang)}</td>
-                    <td>{c.sentCount}</td>
-                    <td>{c.openRate}% / {c.clickRate}%</td>
-                    <td>{c.date}</td>
-                    <td>
-                      <span className={`badge ${c.status === 'sent' ? 'badge-dark' : 'badge-mid'}`}>
-                        {c.status === 'sent'
-                          ? lang === 'ru' ? 'Отправлена' : 'Жөнөтүлдү'
-                          : lang === 'ru' ? 'Запланирована' : 'Пландалды'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {campaigns
+              .filter((c) => !q || tx(c.name, lang).toLowerCase().includes(q))
+              .map((c) => (
+                <div key={c.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div className="mobile-record-title">{tx(c.name, lang)}</div>
+                    <span className={`badge ${c.status === 'sent' ? 'badge-dark' : 'badge-mid'}`}>
+                      {c.status === 'sent'
+                        ? lang === 'ru' ? 'Отправлена' : 'Жөнөтүлдү'
+                        : lang === 'ru' ? 'Запланирована' : 'Пландалды'}
+                    </span>
+                  </div>
+                  <div className="mobile-record-meta">
+                    <span className="badge">{c.channel}</span>
+                    <span>{tx(c.segment, lang)}</span>
+                  </div>
+                  <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                    <span>{c.sentCount} {lang === 'ru' ? 'получ.' : 'алуучу'} · {c.openRate}% / {c.clickRate}%</span>
+                    <span>{c.date}</span>
+                  </div>
+                </div>
+              ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{tx(UI.common.name, lang)}</th>
+                  <th>{lang === 'ru' ? 'Канал' : 'Канал'}</th>
+                  <th>{lang === 'ru' ? 'Сегмент' : 'Сегмент'}</th>
+                  <th>{lang === 'ru' ? 'Получателей' : 'Алуучулар'}</th>
+                  <th>Open / Click</th>
+                  <th>{tx(UI.common.date, lang)}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {campaigns
+                  .filter((c) => !q || tx(c.name, lang).toLowerCase().includes(q))
+                  .map((c) => (
+                    <tr key={c.id}>
+                      <td style={{ fontWeight: 600 }}>{tx(c.name, lang)}</td>
+                      <td><span className="badge">{c.channel}</span></td>
+                      <td>{tx(c.segment, lang)}</td>
+                      <td>{c.sentCount}</td>
+                      <td>{c.openRate}% / {c.clickRate}%</td>
+                      <td>{c.date}</td>
+                      <td>
+                        <span className={`badge ${c.status === 'sent' ? 'badge-dark' : 'badge-mid'}`}>
+                          {c.status === 'sent'
+                            ? lang === 'ru' ? 'Отправлена' : 'Жөнөтүлдү'
+                            : lang === 'ru' ? 'Запланирована' : 'Пландалды'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={cmpModal}
@@ -234,36 +263,59 @@ export const MarketingModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Площадка' : 'Аянтча'}</th>
-                <th>{lang === 'ru' ? 'Бюджет' : 'Бюджет'}</th>
-                <th>{lang === 'ru' ? 'Лиды' : 'Лиддер'}</th>
-                <th>CPL</th>
-                <th>ROI</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ads.map((a) => (
-                <tr key={a.id}>
-                  <td style={{ fontWeight: 600 }}>{a.name}</td>
-                  <td>{formatSom(a.budget, lang)}</td>
-                  <td>{a.leads}</td>
-                  <td>{formatSom(a.cpl, lang)}</td>
-                  <td><strong>{a.roi}%</strong></td>
-                  <td>
-                    <button type="button" className={`switch-btn ${a.active ? 'on' : ''}`} onClick={() => toggleAdActive(a.id)}>
-                      <span className="switch-thumb" />
-                    </button>
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {ads.map((a) => (
+              <div key={a.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{a.name}</div>
+                  <button type="button" className={`switch-btn ${a.active ? 'on' : ''}`} onClick={() => toggleAdActive(a.id)}>
+                    <span className="switch-thumb" />
+                  </button>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{formatSom(a.budget, lang)}</span>
+                  <span>{a.leads} {lang === 'ru' ? 'лид.' : 'лид'}</span>
+                  <span>CPL {formatSom(a.cpl, lang)}</span>
+                </div>
+                <div className="mobile-record-meta" style={{ marginTop: 6 }}>
+                  <strong>ROI {a.roi}%</strong>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Площадка' : 'Аянтча'}</th>
+                  <th>{lang === 'ru' ? 'Бюджет' : 'Бюджет'}</th>
+                  <th>{lang === 'ru' ? 'Лиды' : 'Лиддер'}</th>
+                  <th>CPL</th>
+                  <th>ROI</th>
+                  <th>{tx(UI.common.status, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {ads.map((a) => (
+                  <tr key={a.id}>
+                    <td style={{ fontWeight: 600 }}>{a.name}</td>
+                    <td>{formatSom(a.budget, lang)}</td>
+                    <td>{a.leads}</td>
+                    <td>{formatSom(a.cpl, lang)}</td>
+                    <td><strong>{a.roi}%</strong></td>
+                    <td>
+                      <button type="button" className={`switch-btn ${a.active ? 'on' : ''}`} onClick={() => toggleAdActive(a.id)}>
+                        <span className="switch-thumb" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   }

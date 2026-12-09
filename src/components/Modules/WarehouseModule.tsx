@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MapPin, Plus } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { WarehouseDocType } from '../../types';
@@ -19,6 +20,7 @@ export const WarehouseModule: React.FC = () => {
     notify,
   } = useAppData();
 
+  const isMobile = useIsMobile();
   const [docModal, setDocModal] = useState(false);
   const [docType, setDocType] = useState<WarehouseDocType>('receipt');
   const [docWhFrom, setDocWhFrom] = useState(tx(warehouses[0]?.name ?? 'Центральный склад Бишкек', 'ru'));
@@ -94,45 +96,75 @@ export const WarehouseModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>№</th>
-                <th>{lang === 'ru' ? 'Тип операции' : 'Операция түрү'}</th>
-                <th>{lang === 'ru' ? 'Склад / Направление' : 'Кампа / Багыты'}</th>
-                <th>{lang === 'ru' ? 'Позиций' : 'Саны'}</th>
-                <th>{tx(UI.common.amount, lang)}</th>
-                <th>{tx(UI.common.date, lang)}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredDocs.map((d) => (
-                <tr key={d.id}>
-                  <td><strong>{d.number}</strong></td>
-                  <td><span className="badge">{tx(UI.docTypes[d.type], lang)}</span></td>
-                  <td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filteredDocs.map((d) => (
+              <div key={d.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{d.number}</div>
+                  <button
+                    type="button"
+                    className={`badge ${d.status === 'conducted' ? 'badge-dark' : 'badge-mid'}`}
+                    style={{ border: 'none', cursor: 'pointer', flexShrink: 0 }}
+                    onClick={() => toggleDocStatus(d.id)}
+                  >
+                    {tx(UI.docStatuses[d.status], lang)}
+                  </button>
+                </div>
+                <div className="mobile-record-meta">
+                  <span className="badge">{tx(UI.docTypes[d.type], lang)}</span>
+                  <span>
                     {d.warehouseFrom ? `${tx(d.warehouseFrom, lang)} → ${tx(d.warehouseTo, lang)}` : tx(d.warehouseTo, lang)}
-                  </td>
-                  <td>{d.itemsCount}</td>
-                  <td style={{ fontWeight: 600 }}>{formatSom(d.totalAmount, lang)}</td>
-                  <td>{d.date}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className={`badge ${d.status === 'conducted' ? 'badge-dark' : 'badge-mid'}`}
-                      style={{ border: 'none', cursor: 'pointer' }}
-                      onClick={() => toggleDocStatus(d.id)}
-                    >
-                      {tx(UI.docStatuses[d.status], lang)}
-                    </button>
-                  </td>
+                  </span>
+                </div>
+                <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                  <span>{d.itemsCount} {lang === 'ru' ? 'поз.' : 'саны'} · {d.date}</span>
+                  <strong>{formatSom(d.totalAmount, lang)}</strong>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>№</th>
+                  <th>{lang === 'ru' ? 'Тип операции' : 'Операция түрү'}</th>
+                  <th>{lang === 'ru' ? 'Склад / Направление' : 'Кампа / Багыты'}</th>
+                  <th>{lang === 'ru' ? 'Позиций' : 'Саны'}</th>
+                  <th>{tx(UI.common.amount, lang)}</th>
+                  <th>{tx(UI.common.date, lang)}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filteredDocs.map((d) => (
+                  <tr key={d.id}>
+                    <td><strong>{d.number}</strong></td>
+                    <td><span className="badge">{tx(UI.docTypes[d.type], lang)}</span></td>
+                    <td>
+                      {d.warehouseFrom ? `${tx(d.warehouseFrom, lang)} → ${tx(d.warehouseTo, lang)}` : tx(d.warehouseTo, lang)}
+                    </td>
+                    <td>{d.itemsCount}</td>
+                    <td style={{ fontWeight: 600 }}>{formatSom(d.totalAmount, lang)}</td>
+                    <td>{d.date}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`badge ${d.status === 'conducted' ? 'badge-dark' : 'badge-mid'}`}
+                        style={{ border: 'none', cursor: 'pointer' }}
+                        onClick={() => toggleDocStatus(d.id)}
+                      >
+                        {tx(UI.docStatuses[d.status], lang)}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={docModal}
@@ -287,41 +319,69 @@ export const WarehouseModule: React.FC = () => {
         </div>
       </div>
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>SKU</th>
-              <th>{lang === 'ru' ? 'Товар' : 'Товар'}</th>
-              <th>{lang === 'ru' ? 'Склад' : 'Кампа'}</th>
-              <th>{lang === 'ru' ? 'Доступно' : 'Жеткиликтүү'}</th>
-              <th>{lang === 'ru' ? 'В резерве' : 'Резервде'}</th>
-              <th>{tx(UI.common.status, lang)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {balances
-              .filter((b) => !q || tx(b.productName, lang).toLowerCase().includes(q) || b.sku.toLowerCase().includes(q))
-              .map((b) => {
-                const isLow = b.available < b.minLimit;
-                return (
-                  <tr key={b.id}>
-                    <td><span className="badge">{b.sku}</span></td>
-                    <td style={{ fontWeight: 600 }}>{tx(b.productName, lang)}</td>
-                    <td>{tx(b.warehouse, lang)}</td>
-                    <td style={{ fontWeight: 700 }}>{b.available} {tx(b.unit, lang)}</td>
-                    <td>{b.reserved} {tx(b.unit, lang)}</td>
-                    <td>
-                      <span className={`badge ${isLow ? 'badge-dark' : ''}`}>
-                        {isLow ? (lang === 'ru' ? 'Мало на складе' : 'Аз калды') : (lang === 'ru' ? 'В норме' : 'Жетиштүү')}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-          </tbody>
-        </table>
-      </div>
+      {isMobile ? (
+        <div className="mobile-record-list">
+          {balances
+            .filter((b) => !q || tx(b.productName, lang).toLowerCase().includes(q) || b.sku.toLowerCase().includes(q))
+            .map((b) => {
+              const isLow = b.available < b.minLimit;
+              return (
+                <div key={b.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div className="mobile-record-title">{tx(b.productName, lang)}</div>
+                    <span className={`badge ${isLow ? 'badge-dark' : ''}`}>
+                      {isLow ? (lang === 'ru' ? 'Мало на складе' : 'Аз калды') : (lang === 'ru' ? 'В норме' : 'Жетиштүү')}
+                    </span>
+                  </div>
+                  <div className="mobile-record-meta">
+                    <span className="badge">{b.sku}</span>
+                    <span>{tx(b.warehouse, lang)}</span>
+                  </div>
+                  <div className="mobile-record-meta" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                    <strong>{b.available} {tx(b.unit, lang)}</strong>
+                    <span>{lang === 'ru' ? 'Резерв:' : 'Резерв:'} {b.reserved} {tx(b.unit, lang)}</span>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>{lang === 'ru' ? 'Товар' : 'Товар'}</th>
+                <th>{lang === 'ru' ? 'Склад' : 'Кампа'}</th>
+                <th>{lang === 'ru' ? 'Доступно' : 'Жеткиликтүү'}</th>
+                <th>{lang === 'ru' ? 'В резерве' : 'Резервде'}</th>
+                <th>{tx(UI.common.status, lang)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {balances
+                .filter((b) => !q || tx(b.productName, lang).toLowerCase().includes(q) || b.sku.toLowerCase().includes(q))
+                .map((b) => {
+                  const isLow = b.available < b.minLimit;
+                  return (
+                    <tr key={b.id}>
+                      <td><span className="badge">{b.sku}</span></td>
+                      <td style={{ fontWeight: 600 }}>{tx(b.productName, lang)}</td>
+                      <td>{tx(b.warehouse, lang)}</td>
+                      <td style={{ fontWeight: 700 }}>{b.available} {tx(b.unit, lang)}</td>
+                      <td>{b.reserved} {tx(b.unit, lang)}</td>
+                      <td>
+                        <span className={`badge ${isLow ? 'badge-dark' : ''}`}>
+                          {isLow ? (lang === 'ru' ? 'Мало на складе' : 'Аз калды') : (lang === 'ru' ? 'В норме' : 'Жетиштүү')}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };
