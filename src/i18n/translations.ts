@@ -14,6 +14,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'crm',
     label: { ru: 'CRM', ky: 'CRM' },
+    shortLabel: { ru: 'CRM', ky: 'CRM' },
     icon: 'Briefcase',
     tabs: [
       { id: 'deals', label: { ru: 'Сделки', ky: 'Бүтүмдөр' } },
@@ -28,6 +29,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'messenger',
     label: { ru: 'Мессенджер', ky: 'Мессенджер' },
+    shortLabel: { ru: 'Чаты', ky: 'Чаттар' },
     icon: 'MessageSquare',
     tabs: [
       { id: 'chats', label: { ru: 'Чаты', ky: 'Чаттар' } },
@@ -41,6 +43,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'calendar',
     label: { ru: 'Календарь', ky: 'Календарь' },
+    shortLabel: { ru: 'Календарь', ky: 'Календарь' },
     icon: 'CalendarDays',
     tabs: [
       { id: 'my', label: { ru: 'Мой календарь', ky: 'Менин календарым' } },
@@ -53,6 +56,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'tasks',
     label: { ru: 'Задачи и проекты', ky: 'Тапшырмалар' },
+    shortLabel: { ru: 'Задачи', ky: 'Тапшырма' },
     icon: 'CheckSquare',
     tabs: [
       { id: 'list', label: { ru: 'Задачи', ky: 'Тапшырмалар' } },
@@ -66,6 +70,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'booking',
     label: { ru: 'Онлайн-запись', ky: 'Онлайн-жазылуу' },
+    shortLabel: { ru: 'Запись', ky: 'Жазылуу' },
     icon: 'CalendarClock',
     tabs: [
       { id: 'records', label: { ru: 'Запись', ky: 'Жазылуу' } },
@@ -78,6 +83,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'warehouse',
     label: { ru: 'Складской учёт', ky: 'Кампа эсеби' },
+    shortLabel: { ru: 'Склад', ky: 'Кампа' },
     icon: 'Package',
     tabs: [
       { id: 'docs', label: { ru: 'Документы', ky: 'Документтер' } },
@@ -91,6 +97,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'marketing',
     label: { ru: 'Маркетинг', ky: 'Маркетинг' },
+    shortLabel: { ru: 'Маркетинг', ky: 'Маркетинг' },
     icon: 'Megaphone',
     tabs: [
       { id: 'campaigns', label: { ru: 'Рассылки', ky: 'Жөнөтүүлөр' } },
@@ -103,6 +110,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'automation',
     label: { ru: 'Автоматизация', ky: 'Автоматташтыруу' },
+    shortLabel: { ru: 'Авто', ky: 'Авто' },
     icon: 'Workflow',
     tabs: [
       { id: 'robots', label: { ru: 'Роботы', ky: 'Роботтор' } },
@@ -115,6 +123,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'employees',
     label: { ru: 'Сотрудники', ky: 'Кызматкерлер' },
+    shortLabel: { ru: 'Команда', ky: 'Команда' },
     icon: 'Users',
     tabs: [
       { id: 'directory', label: { ru: 'Сотрудники', ky: 'Кызматкерлер' } },
@@ -200,5 +209,13 @@ export const UI = {
     vacation: { ru: 'Отпуск', ky: 'Өргүү' },
     sick: { ru: 'Больничный', ky: 'Ооруп калуу' },
     trip: { ru: 'Командировка', ky: 'Иш сапар' },
+  },
+  mobile: {
+    more: { ru: 'Ещё', ky: 'Дагы' },
+    allModules: { ru: 'Все разделы', ky: 'Бардык бөлүмдөр' },
+    quickSettings: { ru: 'Рабочий день и настройки', ky: 'Жумуш күнү жана жөндөөлөр' },
+    installApp: { ru: 'Установить приложение', ky: 'Тиркемени орнотуу' },
+    back: { ru: 'Назад', ky: 'Артка' },
+    search: { ru: 'Поиск', ky: 'Издөө' },
   },
 };

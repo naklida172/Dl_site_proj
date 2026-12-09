@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Clock, Copy, MapPin, Plus, Users } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { CalendarEvent } from '../../types';
@@ -19,6 +20,7 @@ export const CalendarModule: React.FC = () => {
     notify,
   } = useAppData();
 
+  const isMobile = useIsMobile();
   const [selectedDay, setSelectedDay] = useState<number>(20);
   const [eventModal, setEventModal] = useState(false);
   const [evTitle, setEvTitle] = useState('');
@@ -96,16 +98,16 @@ export const CalendarModule: React.FC = () => {
 
         <div className="cal-split">
           <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', background: 'var(--bg-surface-alt)', borderBottom: '1px solid var(--border)' }}>
+            <div className="cal-grid" style={{ background: 'var(--bg-surface-alt)', borderBottom: '1px solid var(--border)' }}>
               {weekdays.map((wd) => (
-                <div key={wd} style={{ padding: '9px 10px', fontWeight: 600, fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center' }}>
+                <div key={wd} style={{ padding: '9px 4px', fontWeight: 600, fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center' }}>
                   {wd}
                 </div>
               ))}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}>
+            <div className="cal-grid">
               {Array.from({ length: leadingEmpty }).map((_, idx) => (
-                <div key={`empty-${idx}`} style={{ minHeight: 86, borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)', background: 'var(--bg-surface-alt)' }} />
+                <div key={`empty-${idx}`} className="cal-cell" style={{ background: 'var(--bg-surface-alt)', cursor: 'default' }} />
               ))}
               {daysInMonth.map((day) => {
                 const dayEvs = scopeEvents.filter((e) => e.day === day);
@@ -114,20 +116,10 @@ export const CalendarModule: React.FC = () => {
                   <button
                     key={day}
                     type="button"
+                    className="cal-cell"
                     onClick={() => setSelectedDay(day)}
                     style={{
-                      minHeight: 86,
-                      padding: 6,
-                      border: 'none',
-                      borderRight: '1px solid var(--border)',
-                      borderBottom: '1px solid var(--border)',
                       background: isSel ? 'var(--bg-well)' : 'var(--bg-surface)',
-                      textAlign: 'left',
-                      verticalAlign: 'top',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -151,6 +143,7 @@ export const CalendarModule: React.FC = () => {
                     {dayEvs.slice(0, 2).map((ev) => (
                       <div
                         key={ev.id}
+                        className="cal-event-chip"
                         style={{
                           fontSize: 11,
                           padding: '2px 5px',
@@ -160,13 +153,21 @@ export const CalendarModule: React.FC = () => {
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
+                          maxWidth: '100%',
                         }}
                       >
                         {ev.time} {tx(ev.title, lang)}
                       </div>
                     ))}
                     {dayEvs.length > 2 && (
-                      <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>+{dayEvs.length - 2}</span>
+                      <span className="cal-event-chip" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>+{dayEvs.length - 2}</span>
+                    )}
+                    {dayEvs.length > 0 && (
+                      <div className="cal-event-dots">
+                        {dayEvs.slice(0, 3).map((ev) => (
+                          <span key={ev.id} className="cal-dot" />
+                        ))}
+                      </div>
                     )}
                   </button>
                 );
@@ -417,30 +418,48 @@ export const CalendarModule: React.FC = () => {
         </div>
       </div>
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>{tx(UI.common.date, lang)}</th>
-              <th>{lang === 'ru' ? 'Время' : 'Убактысы'}</th>
-              <th>{lang === 'ru' ? 'Событие' : 'Окуя'}</th>
-              <th>{lang === 'ru' ? 'Организатор' : 'Уюштуруучу'}</th>
-              <th>{lang === 'ru' ? 'Место' : 'Орду'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredSchedule.map((ev) => (
-              <tr key={ev.id}>
-                <td style={{ fontWeight: 600 }}>{String(ev.day).padStart(2, '0')}.11.2026</td>
-                <td><span className="badge badge-mid">{ev.time}</span></td>
-                <td style={{ fontWeight: 500 }}>{tx(ev.title, lang)}</td>
-                <td>{ev.organizer}</td>
-                <td style={{ color: 'var(--text-secondary)' }}>{tx(ev.location, lang)}</td>
+      {isMobile ? (
+        <div className="mobile-record-list">
+          {filteredSchedule.map((ev) => (
+            <div key={ev.id} className="mobile-record-card">
+              <div className="mobile-record-head">
+                <strong style={{ fontSize: 14 }}>{tx(ev.title, lang)}</strong>
+                <span className="badge badge-mid">{ev.time}</span>
+              </div>
+              <div className="mobile-record-meta">
+                <span>{String(ev.day).padStart(2, '0')}.11.2026</span>
+                <span>{ev.organizer}</span>
+                <span><MapPin size={11} style={{ verticalAlign: 'middle', marginRight: 3 }} />{tx(ev.location, lang)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{tx(UI.common.date, lang)}</th>
+                <th>{lang === 'ru' ? 'Время' : 'Убактысы'}</th>
+                <th>{lang === 'ru' ? 'Событие' : 'Окуя'}</th>
+                <th>{lang === 'ru' ? 'Организатор' : 'Уюштуруучу'}</th>
+                <th>{lang === 'ru' ? 'Место' : 'Орду'}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {filteredSchedule.map((ev) => (
+                <tr key={ev.id}>
+                  <td style={{ fontWeight: 600 }}>{String(ev.day).padStart(2, '0')}.11.2026</td>
+                  <td><span className="badge badge-mid">{ev.time}</span></td>
+                  <td style={{ fontWeight: 500 }}>{tx(ev.title, lang)}</td>
+                  <td>{ev.organizer}</td>
+                  <td style={{ color: 'var(--text-secondary)' }}>{tx(ev.location, lang)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

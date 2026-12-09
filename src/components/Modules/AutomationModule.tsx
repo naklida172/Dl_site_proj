@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Play, Plus } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { DealStage } from '../../types';
@@ -24,6 +25,7 @@ export const AutomationModule: React.FC = () => {
     notify,
   } = useAppData();
 
+  const isMobile = useIsMobile();
   const [robotModal, setRobotModal] = useState(false);
   const [rStage, setRStage] = useState<DealStage>('new');
   const [rTitle, setRTitle] = useState('');
@@ -180,30 +182,48 @@ export const AutomationModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Событие-триггер' : 'Триггер окуясы'}</th>
-                <th>{lang === 'ru' ? 'Целевой этап' : 'Максаттуу баскыч'}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {triggers.map((tr) => (
-                <tr key={tr.id}>
-                  <td style={{ fontWeight: 600 }}>{tx(tr.event, lang)}</td>
-                  <td><span className="badge badge-mid">{tx(tr.targetStage, lang)}</span></td>
-                  <td>
-                    <button type="button" className={`switch-btn ${tr.enabled ? 'on' : ''}`} onClick={() => toggleTrigger(tr.id)}>
-                      <span className="switch-thumb" />
-                    </button>
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {triggers.map((tr) => (
+              <div key={tr.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{tx(tr.event, lang)}</div>
+                  <button type="button" className={`switch-btn ${tr.enabled ? 'on' : ''}`} onClick={() => toggleTrigger(tr.id)}>
+                    <span className="switch-thumb" />
+                  </button>
+                </div>
+                <div className="mobile-record-meta">
+                  <span className="badge badge-mid">{tx(tr.targetStage, lang)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Событие-триггер' : 'Триггер окуясы'}</th>
+                  <th>{lang === 'ru' ? 'Целевой этап' : 'Максаттуу баскыч'}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {triggers.map((tr) => (
+                  <tr key={tr.id}>
+                    <td style={{ fontWeight: 600 }}>{tx(tr.event, lang)}</td>
+                    <td><span className="badge badge-mid">{tx(tr.targetStage, lang)}</span></td>
+                    <td>
+                      <button type="button" className={`switch-btn ${tr.enabled ? 'on' : ''}`} onClick={() => toggleTrigger(tr.id)}>
+                        <span className="switch-thumb" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   }
@@ -220,28 +240,47 @@ export const AutomationModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Время' : 'Убактысы'}</th>
-                <th>{lang === 'ru' ? 'Источник' : 'Булак'}</th>
-                <th>{lang === 'ru' ? 'Объект CRM' : 'CRM объектиси'}</th>
-                <th>{lang === 'ru' ? 'Результат' : 'Натыйжасы'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {automationLogs.map((l) => (
-                <tr key={l.id}>
-                  <td><span className="badge">{l.time}</span></td>
-                  <td style={{ fontWeight: 600 }}>{tx(l.source, lang)}</td>
-                  <td>{tx(l.entity, lang)}</td>
-                  <td><span className="badge badge-dark">{tx(l.result, lang)}</span></td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {automationLogs.map((l) => (
+              <div key={l.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{tx(l.source, lang)}</div>
+                  <span className="badge">{l.time}</span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{tx(l.entity, lang)}</span>
+                </div>
+                <div className="mobile-record-meta" style={{ marginTop: 6 }}>
+                  <span className="badge badge-dark">{tx(l.result, lang)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Время' : 'Убактысы'}</th>
+                  <th>{lang === 'ru' ? 'Источник' : 'Булак'}</th>
+                  <th>{lang === 'ru' ? 'Объект CRM' : 'CRM объектиси'}</th>
+                  <th>{lang === 'ru' ? 'Результат' : 'Натыйжасы'}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {automationLogs.map((l) => (
+                  <tr key={l.id}>
+                    <td><span className="badge">{l.time}</span></td>
+                    <td style={{ fontWeight: 600 }}>{tx(l.source, lang)}</td>
+                    <td>{tx(l.entity, lang)}</td>
+                    <td><span className="badge badge-dark">{tx(l.result, lang)}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   }

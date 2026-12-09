@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { BookOpen, Clock, Play, Plus, Square } from 'lucide-react';
+import { BookOpen, Clock, Mail, Phone, Play, Plus, Square } from 'lucide-react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { AbsenceRecord, KnowledgeArticle } from '../../types';
@@ -22,6 +23,7 @@ export const EmployeesModule: React.FC = () => {
     notify,
   } = useAppData();
 
+  const isMobile = useIsMobile();
   const [depFilter, setDepFilter] = useState<string>('all');
   const [empModal, setEmpModal] = useState(false);
   const [eName, setEName] = useState('');
@@ -95,7 +97,7 @@ export const EmployeesModule: React.FC = () => {
             </p>
           </div>
           <div className="page-actions">
-            <select className="select" style={{ width: 210 }} value={depFilter} onChange={(e) => setDepFilter(e.target.value)}>
+            <select className="select" style={isMobile ? { width: '100%' } : { width: 210 }} value={depFilter} onChange={(e) => setDepFilter(e.target.value)}>
               <option value="all">{tx(UI.common.all, lang)}</option>
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>{tx(d.name, lang)}</option>
@@ -108,41 +110,71 @@ export const EmployeesModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-                <th>{lang === 'ru' ? 'Должность' : 'Кызматы'}</th>
-                <th>{lang === 'ru' ? 'Отдел' : 'Бөлүм'}</th>
-                <th>{tx(UI.common.phone, lang)}</th>
-                <th>Email</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((emp) => (
-                <tr key={emp.id}>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span className="avatar-pill" style={{ width: 28, height: 28, fontSize: 11 }}>{emp.initials}</span>
-                      <strong>{emp.name}</strong>
-                    </div>
-                  </td>
-                  <td>{tx(emp.role, lang)}</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>{tx(emp.department, lang)}</td>
-                  <td>{emp.phone}</td>
-                  <td>{emp.email}</td>
-                  <td>
-                    <span className={`badge ${emp.status === 'online' ? 'badge-dark' : 'badge-mid'}`}>
-                      {statusLabel(emp.status)}
-                    </span>
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filtered.map((emp) => (
+              <div key={emp.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <span className="avatar-pill" style={{ width: 32, height: 32, fontSize: 11, flexShrink: 0 }}>{emp.initials}</span>
+                    <div className="mobile-record-title">{emp.name}</div>
+                  </div>
+                  <span className={`badge ${emp.status === 'online' ? 'badge-dark' : 'badge-mid'}`}>
+                    {statusLabel(emp.status)}
+                  </span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{tx(emp.role, lang)}</span>
+                  <span>{tx(emp.department, lang)}</span>
+                </div>
+                <div className="mobile-record-actions">
+                  <a href={`tel:${emp.phone.replace(/[^\d+]/g, '')}`} className="btn btn-sm">
+                    <Phone size={12} /> {emp.phone}
+                  </a>
+                  <a href={`mailto:${emp.email}`} className="btn btn-sm">
+                    <Mail size={12} /> Email
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
+                  <th>{lang === 'ru' ? 'Должность' : 'Кызматы'}</th>
+                  <th>{lang === 'ru' ? 'Отдел' : 'Бөлүм'}</th>
+                  <th>{tx(UI.common.phone, lang)}</th>
+                  <th>Email</th>
+                  <th>{tx(UI.common.status, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filtered.map((emp) => (
+                  <tr key={emp.id}>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span className="avatar-pill" style={{ width: 28, height: 28, fontSize: 11 }}>{emp.initials}</span>
+                        <strong>{emp.name}</strong>
+                      </div>
+                    </td>
+                    <td>{tx(emp.role, lang)}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{tx(emp.department, lang)}</td>
+                    <td>{emp.phone}</td>
+                    <td>{emp.email}</td>
+                    <td>
+                      <span className={`badge ${emp.status === 'online' ? 'badge-dark' : 'badge-mid'}`}>
+                        {statusLabel(emp.status)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={empModal}
@@ -212,7 +244,8 @@ export const EmployeesModule: React.FC = () => {
             className="card card-pad"
             onClick={() => setSelectedOrgDep(rootDep.id)}
             style={{
-              minWidth: 280,
+              width: '100%',
+              maxWidth: 340,
               textAlign: 'center',
               cursor: 'pointer',
               borderColor: selectedOrgDep === rootDep.id ? 'var(--accent)' : 'var(--border)',
@@ -311,6 +344,7 @@ export const EmployeesModule: React.FC = () => {
           <button
             type="button"
             className={`btn ${workdayActive ? '' : 'btn-primary'}`}
+            style={isMobile ? { width: '100%' } : undefined}
             onClick={() => {
               toggleWorkday();
               notify(
@@ -335,32 +369,51 @@ export const EmployeesModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-                <th>{lang === 'ru' ? 'Отдел' : 'Бөлүм'}</th>
-                <th>{lang === 'ru' ? 'Отработано за неделю' : 'Апталык сааттар'}</th>
-                <th>{tx(UI.common.status, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {employees.map((e) => (
-                <tr key={e.id}>
-                  <td style={{ fontWeight: 600 }}>{e.name}</td>
-                  <td>{tx(e.department, lang)}</td>
-                  <td><strong>{e.hoursWeek} {lang === 'ru' ? 'ч.' : 'с.'}</strong></td>
-                  <td>
-                    <span className={`badge ${e.hoursWeek >= 40 ? 'badge-dark' : 'badge-mid'}`}>
-                      {e.hoursWeek >= 40 ? (lang === 'ru' ? 'Норма выполнена' : 'Норма аткарылды') : (lang === 'ru' ? 'В процессе' : 'Аткарылууда')}
-                    </span>
-                  </td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {employees.map((e) => (
+              <div key={e.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{e.name}</div>
+                  <span className={`badge ${e.hoursWeek >= 40 ? 'badge-dark' : 'badge-mid'}`}>
+                    {e.hoursWeek >= 40 ? (lang === 'ru' ? 'Норма выполнена' : 'Норма аткарылды') : (lang === 'ru' ? 'В процессе' : 'Аткарылууда')}
+                  </span>
+                </div>
+                <div className="mobile-record-meta" style={{ justifyContent: 'space-between' }}>
+                  <span>{tx(e.department, lang)}</span>
+                  <strong>{e.hoursWeek} {lang === 'ru' ? 'ч.' : 'с.'}</strong>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
+                  <th>{lang === 'ru' ? 'Отдел' : 'Бөлүм'}</th>
+                  <th>{lang === 'ru' ? 'Отработано за неделю' : 'Апталык сааттар'}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {employees.map((e) => (
+                  <tr key={e.id}>
+                    <td style={{ fontWeight: 600 }}>{e.name}</td>
+                    <td>{tx(e.department, lang)}</td>
+                    <td><strong>{e.hoursWeek} {lang === 'ru' ? 'ч.' : 'с.'}</strong></td>
+                    <td>
+                      <span className={`badge ${e.hoursWeek >= 40 ? 'badge-dark' : 'badge-mid'}`}>
+                        {e.hoursWeek >= 40 ? (lang === 'ru' ? 'Норма выполнена' : 'Норма аткарылды') : (lang === 'ru' ? 'В процессе' : 'Аткарылууда')}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   }
@@ -395,28 +448,49 @@ export const EmployeesModule: React.FC = () => {
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-                <th>{lang === 'ru' ? 'Причина' : 'Себеби'}</th>
-                <th>{lang === 'ru' ? 'Период' : 'Мезгили'}</th>
-                <th>{tx(UI.common.comment, lang)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {absences.map((a) => (
-                <tr key={a.id}>
-                  <td style={{ fontWeight: 600 }}>{a.employee}</td>
-                  <td><span className="badge badge-mid">{tx(UI.absenceTypes[a.type], lang)}</span></td>
-                  <td>{a.from} — {a.to}</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>{tx(a.comment, lang)}</td>
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {absences.map((a) => (
+              <div key={a.id} className="mobile-record-card">
+                <div className="mobile-record-head">
+                  <div className="mobile-record-title">{a.employee}</div>
+                  <span className="badge badge-mid">{tx(UI.absenceTypes[a.type], lang)}</span>
+                </div>
+                <div className="mobile-record-meta">
+                  <span>{a.from} — {a.to}</span>
+                </div>
+                {tx(a.comment, lang) && (
+                  <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 6 }}>
+                    {tx(a.comment, lang)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
+                  <th>{lang === 'ru' ? 'Причина' : 'Себеби'}</th>
+                  <th>{lang === 'ru' ? 'Период' : 'Мезгили'}</th>
+                  <th>{tx(UI.common.comment, lang)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {absences.map((a) => (
+                  <tr key={a.id}>
+                    <td style={{ fontWeight: 600 }}>{a.employee}</td>
+                    <td><span className="badge badge-mid">{tx(UI.absenceTypes[a.type], lang)}</span></td>
+                    <td>{a.from} — {a.to}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{tx(a.comment, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <Modal
           open={absModal}
