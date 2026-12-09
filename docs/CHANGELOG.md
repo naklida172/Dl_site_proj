@@ -1,31 +1,36 @@
 # Changelog
 
-All notable updates to **CRM24** (`crm24-prototype`) on this branch.
+Notable milestones and updates for **CRM24** (`crm24-prototype`), aligned with repository commit history.
 
-## [Unreleased] — Mobile Web UI, Installable PWA & Local Docs
+## [Unreleased] — Full-App Documentation Audit & Polish
 
-### Added
-- **Responsive Mobile Navigation (`src/components/Layout/AppShell.tsx`, `src/styles/theme.css`)**:
-  - Bottom 5-tab mobile bar (`crm`, `messenger`, `tasks`, `calendar`, `Ещё`) active below `768px`.
-  - Slide-up **Ещё** bottom sheet (`booking`, `warehouse`, `marketing`, `automation`, `employees`, workday status toggle chip, `RU` / `КЫР` switch, and conditional PWA install CTA).
-  - Toggleable `.mobile-search-bar` inside mobile header and horizontally scrollable sub-tab strip.
-- **PWA Infrastructure**:
-  - `public/manifest.webmanifest` (`CRM24 — Корпоративная CRM`, `#2A313C` theme color, `#F3F4F6` background color).
-  - `public/icons/icon.svg`, `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png`.
-  - `public/sw.js` (`crm24-pwa-v1`) with precached shell, network-first navigation fallback, and stale-while-revalidate static assets.
-  - Production-only `/sw.js` registration in `src/main.tsx` and mobile/PWA viewport meta tags in `index.html`.
-- **Responsive Hooks & Translations**:
-  - `src/hooks/useIsMobile.ts` (`768px` `matchMedia` hook) and `src/hooks/usePwaInstall.ts` (`beforeinstallprompt` + standalone detection).
-  - `shortLabel` across all 9 `MODULES` and `UI.mobile` keys in `src/i18n/translations.ts` (`ModuleDef.shortLabel` in `src/types/index.ts`).
-- **Mobile Module Adaptations (`src/components/Modules/*`)**:
-  - Replaced wide data tables with `.mobile-record-card` stacks across `CrmModule`, `MessengerModule`, `CalendarModule`, `TasksModule`, `BookingModule`, `WarehouseModule`, `MarketingModule`, `AutomationModule`, and `EmployeesModule`.
-  - Added two-step `list` / `thread` mobile view to `MessengerModule`, compact `.cal-event-dots` cells to `CalendarModule`, `.hscroll-strip` resource selector + vertical slots to `BookingModule`, interactive `tel:` / `mailto:` actions, and bottom-sheet modal handles in `Modal.tsx`.
-- **Local Documentation (`docs/`, ignored in `.gitignore`)**:
-  - Added `.gitignore` excluding `docs/`.
-  - Added 11 Diátaxis documentation files including `docs/README.md` and `docs/CONDENSED_GUIDE.md`.
+### Changed
+- Rewrote [Condensed Guide](./CONDENSED_GUIDE.md) as an informal, practical cheat sheet highlighting commands, file map, mobile behavior, and known prototype quirks.
+- Aligned all 11 documentation files in `docs/` with verified source code across `AppDataContext.tsx`, `types/index.ts`, `mockData.ts`, `AppShell.tsx`, `translations.ts`, `theme.css`, `firebase.json`, `.firebaserc`, `.gitignore`, and all 9 module components.
+- Corrected documented mutator signatures (`addChatMessage`, `addNewChat`, `addCallLog`, `markAllNotificationsRead`, `toggleOpenSlot`, `addRoomBooking`, etc.), seed record counts (39 `SEED_*` arrays / 139 records), read-only slices, static KPI placeholders, and Firebase Hosting config (`crm-general-9f301`).
 
-## [1.0.0] — Initial General CRM Baseline (`b1caea7`)
+## [7bf2ca4] — Mobile Web UI, Installable PWA & Initial Documentation
 
 ### Added
-- React 18 + TypeScript + Vite prototype implementing 9 corporate modules and 50 sub-tabs backed by `AppDataContext` (`src/store/AppDataContext.tsx`) and 39 `SEED_*` arrays (`src/data/mockData.ts`).
-- Bilingual Russian / Kyrgyz interface (`src/i18n/translations.ts`), monochrome design tokens (`src/styles/theme.css`), centered modals (`Modal.tsx`), and toast notifications (`Toast.tsx`).
+- **Responsive Mobile Shell (`src/components/Layout/AppShell.tsx`, `Modal.tsx`, `src/styles/theme.css`)**:
+  - Bottom 5-tab mobile navigation (`crm`, `messenger`, `tasks`, `calendar`, `Ещё`) active below `768px`.
+  - Slide-up `"Ещё"` drawer housing `booking`, `warehouse`, `marketing`, `automation`, `employees`, workday shortcut chip, `RU` / `КЫР` switch, and conditional PWA install CTA.
+  - Toggleable `.mobile-search-bar`, swipeable top sub-tabs, bottom-sheet modal styling (`.modal-sheet-handle`), and `16px` mobile form controls.
+- **PWA Infrastructure (`public/`, `index.html`, `src/main.tsx`)**:
+  - `public/manifest.webmanifest` (`CRM24 — Корпоративная CRM`), `public/sw.js` (`CACHE_NAME = 'crm24-pwa-v1'`), and icon suite (`icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`).
+  - Production-only (`import.meta.env.PROD`) Service Worker registration in `src/main.tsx`.
+- **Responsive Hooks & Module Adaptations**:
+  - Added `useIsMobile(768)` and `usePwaInstall()`, plus `ModuleDef.shortLabel` and `UI.mobile`.
+  - Converted wide tables across all 9 modules into `.mobile-record-card` stacks; added two-step `list` / `thread` views in `MessengerModule`, `.cal-event-dots` in `CalendarModule`, and `.hscroll-strip` resource selector in `BookingModule`.
+- **Documentation Suite (`docs/`)**:
+  - Created 11 Markdown documentation files following the Diátaxis structure.
+
+## [1b8e471] — Firebase Hosting Integration
+
+### Added
+- Added `.firebaserc` (project `crm-general-9f301`), `firebase.json` (`dist` output + SPA rewrite to `/index.html`), and `"deploy"` script in `package.json`.
+
+## [1.0.0] (`b1caea7`) — General CRM Baseline
+
+### Added
+- Initial React 18 + TypeScript + Vite corporate CRM prototype with 9 modules, 50 sub-tabs, `AppDataProvider` in-memory store, 39 `SEED_*` arrays (`139` top-level records), bilingual `ru` / `ky` UI, monochrome design system (`theme.css`), modals, and toast notifications.

@@ -1,58 +1,93 @@
 # Deployment & Operations
 
-CRM24 builds into a completely self-contained static site (`dist/`) via `tsc && vite build`. No backend database or runtime server is required.
+CRM24 builds into a self-contained static bundle (`dist/`) via `tsc && vite build` and includes preconfigured **Firebase Hosting** deployment targeting project `crm-general-9f301`.
+
+---
 
 ## Production Build
-
-Run from the repository root:
 
 ```bash
 npm run build
 ```
 
-1. `tsc` validates the entire project against `tsconfig.json` (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`).
-2. `vite build` bundles JS/CSS into `dist/assets/` and copies `public/` verbatim into `dist/`:
+1. `tsc` checks all source files under `src/` with strict TypeScript flags (`strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`).
+2. `vite build` emits production bundles into `dist/`:
    - `dist/index.html`
+   - `dist/assets/*`
    - `dist/manifest.webmanifest`
    - `dist/sw.js`
    - `dist/icons/icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`
 
-Verify locally before publishing:
+Test the compiled build locally before publishing:
 
 ```bash
 npm run preview
 ```
 
-## Static Hosting Requirements
+---
 
-Any static host (Nginx, Caddy, Cloudflare Pages, Netlify, Vercel, GitHub Pages, or object storage CDN) can serve `dist/`:
+## Deploying to Firebase Hosting
 
-- **HTTPS Required for PWA**: Service workers (`navigator.serviceWorker.register('/sw.js')`) and `beforeinstallprompt` require HTTPS in production (`localhost` is exempt for local preview).
-- **SPA Routing**: Serve `/index.html` cleanly at the site root (`/`).
-- **Mime Types & Headers**:
-  - Serve `/manifest.webmanifest` as `application/manifest+json`.
-  - Serve `/sw.js` with `Cache-Control: no-cache` (or short TTL) so browsers promptly detect Service Worker updates.
-  - Serve hashed files under `/assets/*` with long immutable cache headers.
+### Repository Configuration
+- **Project Alias (`.firebaserc`)**: `default` -> `crm-general-9f301`
+- **Hosting Config (`firebase.json`)**:
+  - `public`: `"dist"`
+  - `ignore`: `["firebase.json", "**/.*", "**/node_modules/**"]`
+  - `rewrites`: `source: "**"` -> `destination: "/index.html"` (SPA fallback)
+
+### Deploy Command (`package.json`)
+
+```bash
+npm run deploy
+```
+
+Runs `npm run build && npx -y firebase-tools@latest deploy --only hosting`. Authenticate beforehand (`firebase login` or CI `FIREBASE_TOKEN` / Google credentials).
+
+### Optional Cache Header Recommendation (`firebase.json`)
+Currently `firebase.json` defines `hosting.public`, `hosting.ignore`, and `hosting.rewrites` only. If your team wants browsers to check for Service Worker updates even more aggressively on repeat visits, you can optionally add a `headers` block in `firebase.json`:
+
+```json
+"headers": [
+  {
+    "source": "/sw.js",
+    "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+  }
+]
+```
+
+---
+
+## Deploying to Any Other Static Host
+
+If you deploy `dist/` to Nginx, Caddy, Cloudflare Pages, Netlify, Vercel, or GitHub Pages instead of Firebase Hosting:
+- **Serve over HTTPS**: Browsers require HTTPS for Service Worker registration and PWA installation (`localhost` is exempt for `npm run preview`).
+- **Configure SPA fallback**: Rewrite unknown routes to `/index.html`.
+- **Verify MIME types & cache control**:
+  - `/manifest.webmanifest` -> `application/manifest+json`
+  - `/sw.js` -> `Cache-Control: no-cache`
+  - `/assets/*` -> long-lived cache headers (filenames are content-hashed by Vite)
+
+---
 
 ## Service Worker (`public/sw.js`) Operations
 
-| Behavior | Strategy | Target |
-| --- | --- | --- |
-| `install` | Precache shell (`SHELL_URLS`) + `self.skipWaiting()` | `/`, `/index.html`, `/manifest.webmanifest`, `/icons/icon.svg`, `/icons/icon-192.png`, `/icons/icon-512.png` |
-| `activate` | Purge caches not matching `CACHE_NAME` + `self.clients.claim()` | Previous versions |
-| `fetch` (`navigate`) | Network-first, storing fresh `/index.html` on success, fallback to cached `/index.html` offline | HTML page loads |
-| `fetch` (static) | Stale-while-revalidate | `/assets/*`, `/icons/*`, `/manifest.webmanifest` |
+`src/main.tsx` registers `/sw.js` only when `import.meta.env.PROD` is `true`.
 
-### Cache Busting Checklist
-Whenever you ship breaking shell or static asset changes, bump `CACHE_NAME` in `public/sw.js`:
+### Caching Rules (`CACHE_NAME = 'crm24-pwa-v1'`)
+- **Precached `SHELL_URLS` on `install`**: `'/'`, `'/index.html'`, `'/manifest.webmanifest'`, `'/icons/icon.svg'`, `'/icons/icon-192.png'`, `'/icons/icon-512.png'`, followed by `self.skipWaiting()`.
+- **Cleanup on `activate`**: Deletes any cache key `!== CACHE_NAME` and calls `self.clients.claim()`.
+- **Fetch handling (`GET` & same-origin only)**:
+  - `request.mode === 'navigate'`: **Network-first**; caches successful responses under `'/index.html'` and falls back to `caches.match('/index.html')` when offline.
+  - `/assets/*`, `/icons/*`, `/manifest.webmanifest`: **Stale-while-revalidate** (serves cached copy immediately while updating in background).
+
+### Cache-Busting Checklist
+When shipping changes to `SHELL_URLS` or static public files, bump `CACHE_NAME` in `public/sw.js`:
 
 ```js
-const CACHE_NAME = 'crm24-pwa-v1'; // Increment to crm24-pwa-v2, etc.
+const CACHE_NAME = 'crm24-pwa-v1'; // Bump to 'crm24-pwa-v2', etc.
 ```
 
-On next activation, `sw.js` automatically deletes all older cache buckets.
-
-## Resetting Browser State During QA
-
-- If old assets appear during testing on `npm run preview`, open **DevTools -> Application -> Service Workers -> Unregister** and clear **Storage -> Cache Storage** (`crm24-pwa-v1`).
-- Remember `src/main.tsx` only registers `/sw.js` when `import.meta.env.PROD` is `true`, leaving `npm run dev` unaffected.
+### Clearing Cached SW State During QA
+1. Open Chrome/Edge DevTools -> **Application -> Service Workers** -> click **Unregister**.
+2. Open **Application -> Storage -> Cache Storage** -> delete `crm24-pwa-v1`.
+3. Hard-reload the page (`Ctrl+Shift+R` / `Cmd+Shift+R`).
