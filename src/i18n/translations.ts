@@ -73,6 +73,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     tabs: [
       { id: 'shift_chat', label: { ru: 'Чат смены', ky: 'Нөөмөт чаты' } },
       { id: 'inbox', label: { ru: 'Сообщения гостей', ky: 'Коноктордун каттары' } },
+      { id: 'whatsapp', label: { ru: 'WhatsApp-центр', ky: 'WhatsApp борбору' } },
       { id: 'alerts', label: { ru: 'Оповещения', ky: 'Билдирмелер' } },
     ],
   },
@@ -85,6 +86,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     searchPlaceholder: { ru: 'Поиск блюда, кода или модификатора...', ky: 'Тамак, код же кошумча издөө...' },
     tabs: [
       { id: 'dishes', label: { ru: 'Блюда и категории', ky: 'Тамактар жана категориялар' } },
+      { id: 'online_menu', label: { ru: 'Онлайн-меню', ky: 'Онлайн-меню' } },
       { id: 'modifiers', label: { ru: 'Модификаторы и схемы', ky: 'Модификаторлор жана схемалар' } },
       { id: 'combos', label: { ru: 'Комбо-наборы', ky: 'Комбо топтомдор' } },
       { id: 'prices', label: { ru: 'Ценовые схемы', ky: 'Баа схемалары' } },
@@ -99,8 +101,9 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     searchPlaceholder: { ru: 'Поиск продукта, техкарты или поставщика...', ky: 'Азык, техкарта же жеткирүүчү издөө...' },
     tabs: [
       { id: 'techcards', label: { ru: 'Техкарты (ТТК)', ky: 'Техкарталар (ТТК)' } },
-      { id: 'stocks', label: { ru: 'Остатки продуктов', ky: 'Азык калдыктары' } },
-      { id: 'docs', label: { ru: 'Накладные', ky: 'Коштомо кагаздар' } },
+      { id: 'stocks', label: { ru: 'Склады: Бар и Выпечка', ky: 'Кампалар: Бар жана Наабайкана' } },
+      { id: 'branches', label: { ru: 'Филиалы и партии', ky: 'Филиалдар жана партиялар' } },
+      { id: 'docs', label: { ru: 'Накладные и чеки', ky: 'Коштомо кагаздар' } },
       { id: 'suppliers', label: { ru: 'Поставщики', ky: 'Жеткирүүчүлөр' } },
     ],
   },
@@ -154,7 +157,7 @@ export const STATION_NAMES: Record<PrintStationId, { ru: string; ky: string }> =
   cold: { ru: 'Холодный цех', ky: 'Муздак цех' },
   grill: { ru: 'Мангал / Гриль', ky: 'Мангал / Гриль' },
   bar: { ru: 'Бар', ky: 'Бар' },
-  pastry: { ru: 'Кондитерская', ky: 'Таттуу цехи' },
+  pastry: { ru: 'Выпечка / Кондитерская', ky: 'Наабайкана / Таттуу' },
 };
 
 export const UI = {
@@ -198,6 +201,23 @@ export const UI = {
     card: { ru: 'Банк. карта', ky: 'Банк картасы' },
     qr: { ru: 'QR / MBank', ky: 'QR / MBank' },
     bonus: { ru: 'Бонусы', ky: 'Бонустар' },
+    house_comp: { ru: 'Дом / Хозяева (0 сом)', ky: 'Ээлер / Үй (0 сом)' },
+  },
+  guestOrigin: {
+    local: { ru: 'Местный гость', ky: 'Жергиликтүү конок' },
+    foreign: { ru: 'Иностранцы', ky: 'Чет элдиктер' },
+  },
+  roles: {
+    admin: { ru: 'Администратор', ky: 'Администратор' },
+    head_chef: { ru: 'Шеф-повар', ky: 'Баш ашпозчу' },
+    waiter: { ru: 'Официант', ky: 'Официант' },
+    bakery_cook: { ru: 'Повар выпечки (для двоих)', ky: 'Наабайкана ашпозчусу (экөө үчүн)' },
+  },
+  warehouseZones: {
+    kitchen: { ru: 'Основная кухня', ky: 'Негизги ашкана' },
+    bar: { ru: 'Склад бара', ky: 'Бар кампасы' },
+    bakery: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' },
+    cold: { ru: 'Холодильная камера', ky: 'Муздаткыч камера' },
   },
   kitchenStatus: {
     new: { ru: 'Новый', ky: 'Жаңы' },
@@ -216,6 +236,8 @@ export const UI = {
     writeoff: { ru: 'Списание', ky: 'Эсептен чыгаруу' },
     transfer: { ru: 'Перемещение', ky: 'Которуу' },
     inventory: { ru: 'Инвентаризация', ky: 'Инвентаризация' },
+    production: { ru: 'Выпуск партии', ky: 'Партия чыгаруу' },
+    check_deduction: { ru: 'Списание по чеку', ky: 'Чек боюнча эсептен чыгаруу' },
   },
   docStatus: {
     conducted: { ru: 'Проведён', ky: 'Өткөрүлдү' },

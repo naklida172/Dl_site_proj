@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Bike, CalendarPlus, CheckCheck, Send } from 'lucide-react';
+import { ArrowLeft, Bike, CalendarPlus, CheckCheck, MessageCircle, Phone, Send, Smartphone } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { UI, tx } from '../../i18n/translations';
+import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 
 export const CommsModule: React.FC = () => {
@@ -12,6 +12,15 @@ export const CommsModule: React.FC = () => {
     shiftChats,
     guestInbox,
     alerts,
+    dishes,
+    ingredients,
+    cashShift,
+    stockDocs,
+    currentStaff,
+    hardwareSettings,
+    updateHardwareSettings,
+    whatsappLogs,
+    dispatchWhatsApp,
     sendShiftChatMessage,
     replyGuestInbox,
     convertInboxToReservation,
@@ -33,6 +42,7 @@ export const CommsModule: React.FC = () => {
 
   const [selectedInboxId, setSelectedInboxId] = useState(guestInbox[0]?.id ?? '');
   const [inboxDraft, setInboxDraft] = useState('');
+  const [waCustomMsg, setWaCustomMsg] = useState('');
 
   const q = searchQuery.trim().toLowerCase();
 
@@ -294,6 +304,206 @@ export const CommsModule: React.FC = () => {
       <div className="split-2">
         {inboxListCard}
         {threadPaneCard}
+      </div>
+    );
+  }
+
+  if (activeTab === 'whatsapp') {
+    const totalShiftRev = cashShift.cashTotal + cashShift.cardTotal + cashShift.qrTotal + cashShift.bonusTotal;
+    const lowStockList = ingredients.filter((i) => i.inStock <= i.minStock);
+    const stopList = dishes.filter((d) => d.stopListed);
+    const flaggedList = dishes.filter((d) => d.flagged);
+    const recentTransfers = stockDocs.filter((d) => d.type === 'transfer' || d.type === 'production').slice(0, 4);
+
+    const triggerWhatsApp = (category: string, text: string) => {
+      const url = dispatchWhatsApp(category, text);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    const autoItems: { key: keyof typeof hardwareSettings.whatsappAutoNotify; label: { ru: string; ky: string } }[] = [
+      { key: 'shiftClose', label: { ru: 'Отчёт смены и X/Z закрытие', ky: 'Нөөмөт жабылышы (Z/X)' } },
+      { key: 'houseComp', label: { ru: 'Чеки «Дом / Хозяева» (0 сом)', ky: '«Үй / Ээлери» чектери (0 сом)' } },
+      { key: 'lowStock', label: { ru: 'Критический остаток на складах', ky: 'Кампалардагы аз калдык' } },
+      { key: 'flaggedDish', label: { ru: 'Отмеченные блюда (Шеф/Админ)', ky: 'Белгиленген тамактар' } },
+      { key: 'branchTransfer', label: { ru: 'Перемещения между филиалами', ky: 'Филиалдар аралык которуу' } },
+    ];
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="toolbar-row">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <MessageCircle size={18} color="var(--success)" />
+            <strong style={{ fontSize: 15 }}>
+              {lang === 'ru' ? 'WhatsApp-центр управления и мобильных уведомлений' : 'WhatsApp башкаруу жана билдирүү борбору'}
+            </strong>
+          </div>
+          <span className="pill pill-mid">
+            <Smartphone size={12} /> Mobile Ready
+          </span>
+        </div>
+
+        <div className="form-row-2" style={{ alignItems: 'start' }}>
+          <div className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>
+              {lang === 'ru' ? 'Быстрые действия с телефона / WhatsApp' : 'Телефон / WhatsApp аркылуу ыкчам аракеттер'}
+            </div>
+
+            <div className="field">
+              <label>
+                <Phone size={12} /> {lang === 'ru' ? 'Номер управляющего / шефа для WhatsApp' : 'Менеджердин WhatsApp номери'}
+              </label>
+              <input
+                className="input"
+                value={hardwareSettings.whatsappManagerPhone}
+                onChange={(e) => updateHardwareSettings({ whatsappManagerPhone: e.target.value })}
+                placeholder="+996555001122"
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  triggerWhatsApp(
+                    'Сводка смены',
+                    `Смена #${cashShift.shiftNumber}: выручка ${formatSom(totalShiftRev)} (${cashShift.checksCount} чеков), Дом (0 сом): ${cashShift.compChecksCount} чек., Иностранцы: ${cashShift.foreignChecksCount} чек.`
+                  )
+                }
+              >
+                <MessageCircle size={14} /> {lang === 'ru' ? 'Сводка смены' : 'Нөөмөт сводкасы'}
+              </button>
+
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  triggerWhatsApp(
+                    'Стоп-лист',
+                    `Актуальный стоп-лист (${stopList.length}): ${stopList.map((d) => tx(d.name, lang)).join(', ') || 'пусто'}`
+                  )
+                }
+              >
+                {lang === 'ru' ? `Стоп-лист (${stopList.length})` : `Стоп-лист (${stopList.length})`}
+              </button>
+
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  triggerWhatsApp(
+                    'Дефицит склада',
+                    `Низкий остаток (${lowStockList.length}): ${lowStockList.map((i) => `${tx(i.name, lang)} (${i.inStock} ${tx(i.unit, lang)})`).join(', ') || 'всё в норме'}`
+                  )
+                }
+              >
+                {lang === 'ru' ? `Дефицит складов (${lowStockList.length})` : `Кампа дефицити (${lowStockList.length})`}
+              </button>
+
+              {currentStaff.permissions.canViewFlaggedDishes && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    triggerWhatsApp(
+                      'Отмеченные блюда',
+                      `Отмеченные блюда (${flaggedList.length}): ${flaggedList.map((d) => tx(d.name, lang)).join(', ') || 'нет'}`
+                    )
+                  }
+                >
+                  {lang === 'ru' ? `Отмеченные (${flaggedList.length})` : `Белгилүү (${flaggedList.length})`}
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  triggerWhatsApp(
+                    'Трансферы филиалов',
+                    `Последние партии/трансферы: ${recentTransfers.map((t) => `${t.number}: ${t.note ? tx(t.note, lang) : tx(t.warehouse, lang)} (${formatSom(t.totalAmount)})`).join(' | ') || 'нет'}`
+                  )
+                }
+              >
+                {lang === 'ru' ? 'Трансферы филиалов' : 'Филиал которуулары'}
+              </button>
+            </div>
+
+            <form
+              style={{ display: 'flex', gap: 8, marginTop: 4 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!waCustomMsg.trim()) return;
+                triggerWhatsApp('Ручное сообщение', waCustomMsg.trim());
+                setWaCustomMsg('');
+              }}
+            >
+              <input
+                className="input"
+                value={waCustomMsg}
+                onChange={(e) => setWaCustomMsg(e.target.value)}
+                placeholder={lang === 'ru' ? 'Написать произвольное уведомление в WhatsApp...' : 'WhatsAppка билдирүү жазуу...'}
+              />
+              <button type="submit" className="btn btn-primary">
+                <Send size={14} />
+              </button>
+            </form>
+          </div>
+
+          <div className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>
+              {lang === 'ru' ? 'Авто-уведомления в WhatsApp' : 'Автоматтык WhatsApp билдирүүлөр'}
+            </div>
+            {autoItems.map((item) => {
+              const active = hardwareSettings.whatsappAutoNotify[item.key];
+              return (
+                <div
+                  key={item.key}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 8 }}
+                >
+                  <span style={{ fontSize: 13 }}>{tx(item.label, lang)}</span>
+                  <button
+                    type="button"
+                    className={`switch-btn ${active ? 'on' : ''}`}
+                    onClick={() =>
+                      updateHardwareSettings({
+                        whatsappAutoNotify: {
+                          ...hardwareSettings.whatsappAutoNotify,
+                          [item.key]: !active,
+                        },
+                      })
+                    }
+                  >
+                    <span className="switch-thumb" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="card card-pad">
+          <strong style={{ fontSize: 14, display: 'block', marginBottom: 10 }}>
+            {lang === 'ru' ? `Журнал отправок WhatsApp (${whatsappLogs.length})` : `WhatsApp жөнөтүүлөр журналы (${whatsappLogs.length})`}
+          </strong>
+          {whatsappLogs.length === 0 ? (
+            <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+              {lang === 'ru' ? 'Отправок пока не было — нажмите любую кнопку выше.' : 'Азырынча жөнөтүү жок.'}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {whatsappLogs.map((log) => (
+                <div key={log.id} style={{ padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-surface-soft)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--ink-secondary)', marginBottom: 4 }}>
+                    <span><strong>{log.category}</strong> · {log.phone}</span>
+                    <span>{log.time}</span>
+                  </div>
+                  <div style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{log.message}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     );
   }

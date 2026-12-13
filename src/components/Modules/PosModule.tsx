@@ -1,10 +1,46 @@
 import React, { useState } from 'react';
-import { ArrowRightLeft, CreditCard, Flame, Minus, Plus, Printer, RotateCcw, Split, Trash2, Users } from 'lucide-react';
+import {
+  Archive,
+  ArrowRightLeft,
+  CreditCard,
+  Download,
+  Flag,
+  Flame,
+  Globe,
+  MessageCircle,
+  Minus,
+  Plus,
+  Printer,
+  RotateCcw,
+  Smartphone,
+  Split,
+  Trash2,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { STATION_NAMES, UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
-import { CourseNumber, LText, MenuDish, PaymentMethod } from '../../types';
+import {
+  ClosedCheck,
+  CourseNumber,
+  ForeignCurrency,
+  LText,
+  MenuDish,
+  PaymentMethod,
+  PaymentSplit,
+} from '../../types';
+import {
+  downloadArchiveBundle,
+  downloadReceiptFile,
+  formatForeignAmount,
+  formatReceiptText,
+} from '../../utils/posHardware';
 import { Modal } from '../Layout/Modal';
+
+type PayMode = 'single' | 'split' | 'house_comp';
+type CheckFilter = 'all' | 'paid' | 'house_comp' | 'foreign';
 
 export const PosModule: React.FC = () => {
   const {
@@ -15,23 +51,29 @@ export const PosModule: React.FC = () => {
     orders,
     selectedOrderId,
     setSelectedOrderId,
-    createFastOrder,
     closedChecks,
+    archivedChecks,
     tables,
     categories,
     dishes,
     modifierGroups,
     discounts,
+    currentStaff,
+    hardwareSettings,
+    updateHardwareSettings,
+    dispatchWhatsApp,
     addDishToOrder,
     updateOrderItemQty,
     removeOrderItem,
     moveOrderItemToGuest,
     transferOrderToTable,
     applyOrderDiscount,
+    setOrderMeta,
     requestPrecheck,
     sendOrderToKitchen,
     payAndCloseOrder,
     voidClosedCheck,
+    createFastOrder,
     notify,
   } = useRestaurant();
 
@@ -42,23 +84,30 @@ export const PosModule: React.FC = () => {
   const [guestSeatFilter, setGuestSeatFilter] = useState<number>(1);
   const [maxSeats, setMaxSeats] = useState<number>(3);
   const [course, setCourse] = useState<CourseNumber>(1);
+  const [checkFilter, setCheckFilter] = useState<CheckFilter>('all');
 
-  // Automatic Modifier Modal (Art. Lebedev r_keeper behavior)
+  // Automatic Modifier Modal
   const [modDish, setModDish] = useState<MenuDish | null>(null);
   const [selectedModIds, setSelectedModIds] = useState<string[]>([]);
   const [modNote, setModNote] = useState('');
 
-  // Transfer Table Modal
+  // Transfer & Guest Split Modals
   const [transferOpen, setTransferOpen] = useState(false);
   const [targetTableId, setTargetTableId] = useState('');
-
-  // Split by Guests Modal
   const [splitOpen, setSplitOpen] = useState(false);
 
-  // Payment Modal
+  // Payment Modal (Single / Split Cash+Non-cash / House Comp 0)
   const [payOpen, setPayOpen] = useState(false);
+  const [payMode, setPayMode] = useState<PayMode>('single');
   const [payMethod, setPayMethod] = useState<PaymentMethod>('card');
   const [cashTendered, setCashTendered] = useState('');
+  const [splitCash, setSplitCash] = useState('0');
+  const [splitCard, setSplitCard] = useState('0');
+  const [splitQr, setSplitQr] = useState('0');
+  const [compReason, setCompReason] = useState('Визит хозяев / друзей владельца');
+
+  // Dual-Copy Receipt Modal (Original + Copy)
+  const [receiptCheck, setReceiptCheck] = useState<ClosedCheck | null>(null);
 
   const q = searchQuery.trim().toLowerCase();
   const activeOrder = orders.find((o) => o.id === selectedOrderId) ?? orders[0];
@@ -73,6 +122,112 @@ export const PosModule: React.FC = () => {
     const delta = rule ? Math.round((subtotal * rule.percent) / 100) * (rule.kind === 'discount' ? 1 : -1) : 0;
     return { subtotal, discountAmt: delta, total: Math.max(0, subtotal - delta) };
   };
+
+  // Shared Dual-Copy Receipt Preview Modal
+  const renderReceiptModal = () => (
+    <Modal
+      open={Boolean(receiptCheck)}
+      onClose={() => setReceiptCheck(null)}
+      title={
+        receiptCheck
+          ? `${lang === 'ru' ? 'Печать и архив чека' : 'Чекти басуу жана архив'} · ${receiptCheck.checkNumber}`
+          : ''
+      }
+      footer={
+        receiptCheck && (
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                downloadReceiptFile(receiptCheck, lang, hardwareSettings.printTwoCopies);
+                notify(lang === 'ru' ? 'Чек сохранён в файл на ПК' : 'Чек компьютерге файл болуп сакталды');
+              }}
+            >
+              <Download size={14} />
+              {lang === 'ru' ? 'Скачать (.txt)' : 'Жүктөө (.txt)'}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const msg = `${receiptCheck.checkNumber} (${tx(receiptCheck.tableLabel, 'ru')}): ${
+                  receiptCheck.isHouseComp
+                    ? `ДОМ 0 сом (номинал ${formatSom(receiptCheck.compNominalValue ?? receiptCheck.subtotal)})`
+                    : formatSom(receiptCheck.total)
+                }`;
+                const url = dispatchWhatsApp('Чек', msg);
+                window.open(url, '_blank', 'noopener,noreferrer');
+                notify(lang === 'ru' ? 'Чек передан в WhatsApp' : 'Чек WhatsAppка жөнөтүлдү');
+              }}
+            >
+              <MessageCircle size={14} />
+              WhatsApp
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                window.print();
+                notify(
+                  hardwareSettings.printTwoCopies
+                    ? lang === 'ru'
+                      ? 'Отправлено на печать: 2 копии (Оригинал + Копия)'
+                      : 'Басууга жөнөтүлдү: 2 нуска (Оригинал + Көчүрмө)'
+                    : lang === 'ru'
+                    ? 'Отправлено на печать: 1 копия'
+                    : 'Басууга жөнөтүлдү: 1 нуска'
+                );
+              }}
+            >
+              <Printer size={14} />
+              {hardwareSettings.printTwoCopies
+                ? lang === 'ru'
+                  ? 'Печать (2 копии)'
+                  : 'Басуу (2 нуска)'
+                : lang === 'ru'
+                ? 'Печать'
+                : 'Басуу'}
+            </button>
+          </>
+        )
+      }
+    >
+      {receiptCheck && (
+        <div className="receipt-print-sheet" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span className="pill pill-dark">
+              {hardwareSettings.printTwoCopies
+                ? lang === 'ru'
+                  ? '2 экземпляра: Оригинал + Копия'
+                  : '2 нуска: Оригинал + Көчүрмө'
+                : '1 экземпляр'}
+            </span>
+            {receiptCheck.archivedLocally && (
+              <span className="pill">
+                <Archive size={11} /> {lang === 'ru' ? 'Сохранено локально в архив ПК' : 'Локалдык архивде сакталды'}
+              </span>
+            )}
+            {receiptCheck.isHouseComp && (
+              <span className="pill pill-dark">{lang === 'ru' ? 'ДОМ · ПО НУЛЯМ (0 СОМ)' : 'ҮЙ · НӨЛ БОЮНЧА'}</span>
+            )}
+            {receiptCheck.guestOrigin === 'foreign' && (
+              <span className="pill">
+                <Globe size={11} /> {tx(UI.guestOrigin.foreign, lang)} ({receiptCheck.foreignCurrency ?? 'USD'})
+              </span>
+            )}
+          </div>
+
+          <div className={hardwareSettings.printTwoCopies ? 'dual-receipt-grid' : ''}>
+            <pre className="receipt-paper">{formatReceiptText(receiptCheck, lang, 'ORIGINAL')}</pre>
+            {hardwareSettings.printTwoCopies && (
+              <pre className="receipt-paper">{formatReceiptText(receiptCheck, lang, 'COPY')}</pre>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
 
   // Consolidated Orders Dashboard
   if (activeTab === 'all_orders') {
@@ -89,7 +244,11 @@ export const PosModule: React.FC = () => {
           <strong style={{ fontSize: 15 }}>
             {lang === 'ru' ? 'Активные заказы по залу и кассе' : 'Зал жана кассадагы активдүү буйрутмалар'} ({filteredOrders.length})
           </strong>
-          <button type="button" className="btn btn-primary" onClick={createFastOrder}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => createFastOrder({ takenViaMobile: isMobile })}
+          >
             <Plus size={15} />
             {tx(UI.common.quickOrder, lang)}
           </button>
@@ -103,11 +262,18 @@ export const PosModule: React.FC = () => {
               return (
                 <div key={o.id} className="mobile-record-card">
                   <div className="mobile-record-head">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: 14 }}>{o.orderNumber}</strong>
                       <span className="pill">
                         {o.tableNumber ? `${tx(UI.common.table, lang)} ${o.tableNumber}` : (lang === 'ru' ? 'Быстрый чек' : 'Тез чек')}
                       </span>
+                      {o.isHouseComp && <span className="pill pill-dark">ДОМ · 0</span>}
+                      {o.guestOrigin === 'foreign' && <span className="pill">ИН ({o.foreignCurrency ?? 'USD'})</span>}
+                      {o.takenViaMobile && (
+                        <span className="pill">
+                          <Smartphone size={11} />
+                        </span>
+                      )}
                     </div>
                     <span className={`pill ${o.precheckRequested ? 'pill-dark' : 'pill-mid'}`}>
                       {o.precheckRequested
@@ -127,7 +293,7 @@ export const PosModule: React.FC = () => {
                     <span>{o.items.reduce((a, b) => a + b.qty, 0)} {lang === 'ru' ? 'поз.' : 'тамак'}</span>
                   </div>
                   <div className="mobile-record-foot">
-                    <strong style={{ fontSize: 15 }}>{formatSom(total)}</strong>
+                    <strong style={{ fontSize: 15 }}>{o.isHouseComp ? '0 сом (Дом)' : formatSom(total)}</strong>
                     <button
                       type="button"
                       className="btn btn-sm btn-primary"
@@ -152,6 +318,7 @@ export const PosModule: React.FC = () => {
                   <th>№</th>
                   <th>{tx(UI.common.table, lang)}</th>
                   <th>{tx(UI.common.waiter, lang)}</th>
+                  <th>{lang === 'ru' ? 'Метки' : 'Белгилер'}</th>
                   <th>{lang === 'ru' ? 'Открыт' : 'Ачылды'}</th>
                   <th>{lang === 'ru' ? 'Позиций' : 'Тамактар'}</th>
                   <th>{tx(UI.common.sum, lang)}</th>
@@ -172,9 +339,20 @@ export const PosModule: React.FC = () => {
                         </span>
                       </td>
                       <td>{o.waiter}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                          {o.isHouseComp && <span className="pill pill-dark">ДОМ · 0</span>}
+                          {o.guestOrigin === 'foreign' && <span className="pill">Иностранцы · {o.foreignCurrency ?? 'USD'}</span>}
+                          {o.takenViaMobile && (
+                            <span className="pill">
+                              <Smartphone size={11} /> Телефон
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td>{o.openedAt}</td>
                       <td>{o.items.reduce((a, b) => a + b.qty, 0)}</td>
-                      <td style={{ fontWeight: 700 }}>{formatSom(total)}</td>
+                      <td style={{ fontWeight: 700 }}>{o.isHouseComp ? '0 сом (Дом)' : formatSom(total)}</td>
                       <td>
                         <span className={`pill ${o.precheckRequested ? 'pill-dark' : 'pill-mid'}`}>
                           {o.precheckRequested
@@ -211,18 +389,64 @@ export const PosModule: React.FC = () => {
     );
   }
 
-  // Closed Checks Archive
+  // Closed Checks & Local PC Archive
   if (activeTab === 'closed_checks') {
-    const filteredChecks = closedChecks.filter(
-      (c) => !q || c.checkNumber.toLowerCase().includes(q) || c.orderNumber.toLowerCase().includes(q)
-    );
+    const filteredChecks = closedChecks.filter((c) => {
+      const qOk =
+        !q ||
+        c.checkNumber.toLowerCase().includes(q) ||
+        c.orderNumber.toLowerCase().includes(q) ||
+        tx(c.tableLabel, lang).toLowerCase().includes(q);
+      if (!qOk) return false;
+      if (checkFilter === 'paid') return !c.isHouseComp && !c.refunded;
+      if (checkFilter === 'house_comp') return Boolean(c.isHouseComp);
+      if (checkFilter === 'foreign') return c.guestOrigin === 'foreign';
+      return true;
+    });
+
     return (
       <div>
         <div className="toolbar-row">
-          <strong style={{ fontSize: 15 }}>
-            {lang === 'ru' ? 'Архив фискальных чеков смены' : 'Нөөмөттүн жабылган чектери'} ({filteredChecks.length})
-          </strong>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <strong style={{ fontSize: 15 }}>
+              {lang === 'ru' ? 'Закрытые чеки и локальный архив ПК' : 'Жабылган чектер жана локалдык архив'} ({filteredChecks.length})
+            </strong>
+            <div className="seg-control">
+              {([
+                { id: 'all', label: lang === 'ru' ? `Все (${closedChecks.length})` : `Баары (${closedChecks.length})` },
+                { id: 'paid', label: lang === 'ru' ? 'Оплаченные' : 'Төлөнгөн' },
+                { id: 'house_comp', label: lang === 'ru' ? 'Хозяева / Дом (0)' : 'Ээлер (0)' },
+                { id: 'foreign', label: lang === 'ru' ? 'Иностранцы' : 'Чет элдиктер' },
+              ] as { id: CheckFilter; label: string }[]).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`seg-btn ${checkFilter === f.id ? 'active' : ''}`}
+                  onClick={() => setCheckFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              downloadArchiveBundle(archivedChecks, lang);
+              notify(
+                lang === 'ru'
+                  ? `Архив из ${archivedChecks.length} чеков выгружен на ПК`
+                  : `${archivedChecks.length} чек архиви компьютерге жүктөлдү`
+              );
+            }}
+          >
+            <Archive size={14} />
+            {lang === 'ru' ? `Выгрузить архив ПК (${archivedChecks.length})` : `Архивди жүктөө (${archivedChecks.length})`}
+          </button>
         </div>
+
         {isMobile ? (
           <div className="mobile-record-list">
             {filteredChecks.map((c) => (
@@ -232,11 +456,17 @@ export const PosModule: React.FC = () => {
                     <strong style={{ fontSize: 14 }}>{c.checkNumber}</strong>
                     <span style={{ fontSize: 12, color: 'var(--ink-muted)', marginLeft: 6 }}>{c.orderNumber}</span>
                   </div>
-                  <span className="pill">{tx(c.tableLabel, lang)}</span>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <span className="pill">{tx(c.tableLabel, lang)}</span>
+                    {c.isHouseComp && <span className="pill pill-dark">ДОМ · 0</span>}
+                    {c.guestOrigin === 'foreign' && <span className="pill">ИН ({c.foreignCurrency ?? 'USD'})</span>}
+                  </div>
                 </div>
                 <div className="mobile-record-meta">
                   <span>{c.waiter}</span>
                   <span>{c.closedAt}</span>
+                  {c.copiesPrinted && <span>{c.copiesPrinted} экз.</span>}
+                  {c.archivedLocally && <span>Архив ПК</span>}
                 </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                   {c.payments.map((p, idx) => (
@@ -244,24 +474,36 @@ export const PosModule: React.FC = () => {
                       {tx(UI.paymentMethods[p.method], lang)}: {formatSom(p.amount)}
                     </span>
                   ))}
+                  {c.isHouseComp && c.compNominalValue !== undefined && (
+                    <span className="pill">Номинал: {formatSom(c.compNominalValue)}</span>
+                  )}
                 </div>
                 <div className="mobile-record-foot">
                   <strong style={{ fontSize: 15, textDecoration: c.refunded ? 'line-through' : 'none' }}>{formatSom(c.total)}</strong>
-                  {c.refunded ? (
-                    <span className="pill pill-dark">{lang === 'ru' ? 'Возврат' : 'Кайтарылды'}</span>
-                  ) : (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button type="button" className="btn btn-sm" onClick={() => setReceiptCheck(c)}>
+                      <Printer size={12} /> 2 экз.
+                    </button>
                     <button
                       type="button"
                       className="btn btn-sm"
-                      onClick={() => {
-                        voidClosedCheck(c.id);
-                        notify(lang === 'ru' ? `Выполнен возврат чека ${c.checkNumber}` : `${c.checkNumber} чеги кайтарылды`);
-                      }}
+                      onClick={() => downloadReceiptFile(c, lang, hardwareSettings.printTwoCopies)}
                     >
-                      <RotateCcw size={12} />
-                      {lang === 'ru' ? 'Возврат' : 'Кайтаруу'}
+                      <Download size={12} />
                     </button>
-                  )}
+                    {!c.refunded && !c.isHouseComp && currentStaff.permissions.canVoidCheck && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          voidClosedCheck(c.id);
+                          notify(lang === 'ru' ? `Выполнен возврат чека ${c.checkNumber}` : `${c.checkNumber} чеги кайтарылды`);
+                        }}
+                      >
+                        <RotateCcw size={12} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -272,11 +514,10 @@ export const PosModule: React.FC = () => {
               <thead>
                 <tr>
                   <th>{lang === 'ru' ? 'Чек №' : 'Чек №'}</th>
-                  <th>{lang === 'ru' ? 'Заказ' : 'Буйрутма'}</th>
-                  <th>{tx(UI.common.table, lang)}</th>
+                  <th>{lang === 'ru' ? 'Заказ / Стол' : 'Буйрутма / Стол'}</th>
                   <th>{tx(UI.common.waiter, lang)}</th>
-                  <th>{lang === 'ru' ? 'Закрыт' : 'Жабылды'}</th>
-                  <th>{lang === 'ru' ? 'Оплата' : 'Төлөм'}</th>
+                  <th>{lang === 'ru' ? 'Закрыт / Архив' : 'Жабылды'}</th>
+                  <th>{lang === 'ru' ? 'Оплата и тип гостя' : 'Төлөм түрү'}</th>
                   <th>{tx(UI.common.sum, lang)}</th>
                   <th>{tx(UI.common.actions, lang)}</th>
                 </tr>
@@ -284,11 +525,24 @@ export const PosModule: React.FC = () => {
               <tbody>
                 {filteredChecks.map((c) => (
                   <tr key={c.id}>
-                    <td><strong>{c.checkNumber}</strong></td>
-                    <td>{c.orderNumber}</td>
-                    <td>{tx(c.tableLabel, lang)}</td>
+                    <td>
+                      <strong>{c.checkNumber}</strong>
+                      <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{c.orderNumber}</div>
+                    </td>
+                    <td>
+                      <div>{tx(c.tableLabel, lang)}</div>
+                      <div style={{ display: 'flex', gap: 4, marginTop: 2, flexWrap: 'wrap' }}>
+                        {c.isHouseComp && <span className="pill pill-dark">ДОМ · 0 сом</span>}
+                        {c.guestOrigin === 'foreign' && <span className="pill">Иностранцы · {c.foreignCurrency ?? 'USD'}</span>}
+                      </div>
+                    </td>
                     <td>{c.waiter}</td>
-                    <td>{c.closedAt}</td>
+                    <td>
+                      <div>{c.closedAt}</div>
+                      <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                        {c.copiesPrinted ?? 2} экз. · {c.archivedLocally ? 'В архиве ПК' : '—'}
+                      </div>
+                    </td>
                     <td>
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                         {c.payments.map((p, idx) => (
@@ -296,25 +550,51 @@ export const PosModule: React.FC = () => {
                             {tx(UI.paymentMethods[p.method], lang)}: {formatSom(p.amount)}
                           </span>
                         ))}
+                        {c.isHouseComp && c.compNominalValue !== undefined && (
+                          <span className="pill">Номинал: {formatSom(c.compNominalValue)}</span>
+                        )}
                       </div>
                     </td>
-                    <td style={{ fontWeight: 700, textDecoration: c.refunded ? 'line-through' : 'none' }}>{formatSom(c.total)}</td>
+                    <td style={{ fontWeight: 700, textDecoration: c.refunded ? 'line-through' : 'none' }}>
+                      {formatSom(c.total)}
+                      {!c.isHouseComp && c.guestOrigin === 'foreign' && c.foreignCurrency && c.foreignCurrency !== 'KGS' && (
+                        <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--ink-secondary)' }}>
+                          ≈ {formatForeignAmount(c.total, c.foreignCurrency)}
+                        </div>
+                      )}
+                    </td>
                     <td>
-                      {c.refunded ? (
-                        <span className="pill pill-dark">{lang === 'ru' ? 'Возврат' : 'Кайтарылды'}</span>
-                      ) : (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button type="button" className="btn btn-sm" onClick={() => setReceiptCheck(c)}>
+                          <Printer size={12} /> 2 экз.
+                        </button>
                         <button
                           type="button"
-                          className="btn btn-sm"
-                          onClick={() => {
-                            voidClosedCheck(c.id);
-                            notify(lang === 'ru' ? `Выполнен возврат чека ${c.checkNumber}` : `${c.checkNumber} чеги кайтарылды`);
-                          }}
+                          className="btn btn-sm btn-icon"
+                          title={lang === 'ru' ? 'Скачать чек на ПК' : 'Файлды жүктөө'}
+                          onClick={() => downloadReceiptFile(c, lang, hardwareSettings.printTwoCopies)}
                         >
-                          <RotateCcw size={12} />
-                          {lang === 'ru' ? 'Возврат' : 'Кайтаруу'}
+                          <Download size={12} />
                         </button>
-                      )}
+                        {c.refunded ? (
+                          <span className="pill pill-dark">{lang === 'ru' ? 'Возврат' : 'Кайтарылды'}</span>
+                        ) : (
+                          !c.isHouseComp &&
+                          currentStaff.permissions.canVoidCheck && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => {
+                                voidClosedCheck(c.id);
+                                notify(lang === 'ru' ? `Выполнен возврат чека ${c.checkNumber}` : `${c.checkNumber} чеги кайтарылды`);
+                              }}
+                            >
+                              <RotateCcw size={12} />
+                              {lang === 'ru' ? 'Возврат' : 'Кайтаруу'}
+                            </button>
+                          )
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -322,6 +602,8 @@ export const PosModule: React.FC = () => {
             </table>
           </div>
         )}
+
+        {renderReceiptModal()}
       </div>
     );
   }
@@ -330,7 +612,6 @@ export const PosModule: React.FC = () => {
   const handleDishClick = (dish: MenuDish) => {
     if (!activeOrder || dish.stopListed || !dish.active) return;
     if (dish.modifierGroupIds.length > 0) {
-      // Pre-select first option for required groups
       const defaults: string[] = [];
       dish.modifierGroupIds.forEach((gid) => {
         const grp = modifierGroups.find((g) => g.id === gid);
@@ -381,6 +662,7 @@ export const PosModule: React.FC = () => {
   };
 
   const { subtotal, discountAmt, total } = calcOrderTotals(activeOrder);
+  const effectivePayable = activeOrder?.isHouseComp ? 0 : total;
   const unsentCount = activeOrder ? activeOrder.items.filter((i) => !i.sentToKitchen).length : 0;
   const freeTables = tables.filter((t) => !t.activeOrderId);
 
@@ -395,27 +677,82 @@ export const PosModule: React.FC = () => {
     return catOk && searchOk;
   });
 
+  const openPaymentModal = () => {
+    if (!activeOrder) return;
+    setCashTendered(String(total));
+    const halfCash = Math.floor(total / 2 / 100) * 100;
+    setSplitCash(String(halfCash));
+    setSplitCard(String(total - halfCash));
+    setSplitQr('0');
+    setPayMode(activeOrder.isHouseComp ? 'house_comp' : 'single');
+    setCompReason(activeOrder.compReason ?? 'Визит хозяев / друзей владельца');
+    setPayOpen(true);
+  };
+
+  const cashAmtNum = Math.max(0, Number(splitCash) || 0);
+  const cardAmtNum = Math.max(0, Number(splitCard) || 0);
+  const qrAmtNum = Math.max(0, Number(splitQr) || 0);
+  const splitSum = cashAmtNum + cardAmtNum + qrAmtNum;
+  const splitRemainder = total - splitSum;
+
   const handlePaySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeOrder) return;
-    payAndCloseOrder(activeOrder.id, [{ method: payMethod, amount: total }]);
+
+    let payments: PaymentSplit[] = [];
+    if (payMode === 'house_comp') {
+      payments = [{ method: 'house_comp', amount: 0 }];
+    } else if (payMode === 'split') {
+      if (splitRemainder !== 0) return;
+      if (cashAmtNum > 0) payments.push({ method: 'cash', amount: cashAmtNum });
+      if (cardAmtNum > 0) payments.push({ method: 'card', amount: cardAmtNum });
+      if (qrAmtNum > 0) payments.push({ method: 'qr', amount: qrAmtNum });
+    } else {
+      payments = [{ method: payMethod, amount: total }];
+    }
+
+    const closed = payAndCloseOrder(activeOrder.id, payments, {
+      isHouseComp: payMode === 'house_comp',
+      compReason: payMode === 'house_comp' ? compReason.trim() : undefined,
+    });
     setPayOpen(false);
     setCashTendered('');
-    notify(lang === 'ru' ? `Чек закрыт на сумму ${formatSom(total)}` : `Чек ${formatSom(total)} суммасына жабылды`);
+    if (closed) {
+      setReceiptCheck(closed);
+      notify(
+        closed.isHouseComp
+          ? lang === 'ru'
+            ? `Чек хозяев ${closed.checkNumber} закрыт по нулям (0 сом) и сохранён в архив`
+            : `Ээлер чеги ${closed.checkNumber} нөл боюнча жабылды`
+          : lang === 'ru'
+          ? `Чек ${closed.checkNumber} закрыт (${formatSom(closed.total)}) · ${closed.copiesPrinted ?? 2} экз.`
+          : `Чек ${closed.checkNumber} жабылды (${formatSom(closed.total)})`
+      );
+    }
   };
 
   const itemsCount = activeOrder ? activeOrder.items.reduce((a, b) => a + b.qty, 0) : 0;
 
   const renderTicketCard = () => {
     if (!activeOrder) return null;
+    const isForeign = activeOrder.guestOrigin === 'foreign';
+    const curCode = activeOrder.foreignCurrency ?? 'USD';
+
     return (
       <div className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>
-              {activeOrder.tableNumber
-                ? `${tx(UI.common.table, lang)} ${activeOrder.tableNumber} · ${activeOrder.orderNumber}`
-                : `${lang === 'ru' ? 'Быстрый чек' : 'Тез чек'} · ${activeOrder.orderNumber}`}
+        <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span>
+                {activeOrder.tableNumber
+                  ? `${tx(UI.common.table, lang)} ${activeOrder.tableNumber} · ${activeOrder.orderNumber}`
+                  : `${lang === 'ru' ? 'Быстрый чек' : 'Тез чек'} · ${activeOrder.orderNumber}`}
+              </span>
+              {activeOrder.takenViaMobile && (
+                <span className="pill" title={lang === 'ru' ? 'Заказ вбит с телефона' : 'Телефон аркылуу киргизилди'}>
+                  <Smartphone size={11} /> Телефон
+                </span>
+              )}
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
               {activeOrder.waiter} · {lang === 'ru' ? 'Открыт в' : 'Ачылды'} {activeOrder.openedAt}
@@ -442,6 +779,59 @@ export const PosModule: React.FC = () => {
               <Split size={13} />
             </button>
           </div>
+        </div>
+
+        {/* House Comp & Foreign Guest Quick Toggles */}
+        <div style={{ padding: '7px 12px', borderBottom: '1px solid var(--border)', background: 'var(--bg-surface)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${isForeign ? 'btn-primary' : ''}`}
+              onClick={() =>
+                setOrderMeta(activeOrder.id, {
+                  guestOrigin: isForeign ? 'local' : 'foreign',
+                  foreignCurrency: isForeign ? 'KGS' : curCode === 'KGS' ? 'USD' : curCode,
+                })
+              }
+            >
+              <Globe size={12} />
+              {isForeign ? tx(UI.guestOrigin.foreign, lang) : tx(UI.guestOrigin.local, lang)}
+            </button>
+            {isForeign && (
+              <select
+                className="select"
+                style={{ height: 28, minHeight: 28, width: 78, fontSize: 11.5, padding: '0 6px' }}
+                value={curCode}
+                onChange={(e) => setOrderMeta(activeOrder.id, { foreignCurrency: e.target.value as ForeignCurrency })}
+              >
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+                <option value="KZT">KZT</option>
+                <option value="RUB">RUB</option>
+              </select>
+            )}
+          </div>
+
+          {currentStaff.permissions.canUseHouseComp && (
+            <button
+              type="button"
+              className={`btn btn-sm ${activeOrder.isHouseComp ? 'btn-primary' : ''}`}
+              onClick={() =>
+                setOrderMeta(activeOrder.id, {
+                  isHouseComp: !activeOrder.isHouseComp,
+                  compReason: !activeOrder.isHouseComp ? 'Визит хозяев (дом)' : undefined,
+                })
+              }
+            >
+              {activeOrder.isHouseComp
+                ? lang === 'ru'
+                  ? 'Хозяева / Дом: 0 сом'
+                  : 'Ээлер / Үй: 0 сом'
+                : lang === 'ru'
+                ? 'Дом (0 сом)'
+                : 'Үй (0 сом)'}
+            </button>
+          )}
         </div>
 
         {/* Guest seat & Course selectors */}
@@ -507,9 +897,7 @@ export const PosModule: React.FC = () => {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600 }}>
-                        {tx(item.name, lang)}
-                      </div>
+                      <div style={{ fontWeight: 600 }}>{tx(item.name, lang)}</div>
                       <div style={{ fontSize: 11, color: 'var(--ink-muted)', display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
                         <span>Г{item.guestSeat}</span>
                         <span>· {item.course} к.</span>
@@ -575,7 +963,7 @@ export const PosModule: React.FC = () => {
           </select>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)' }}>
-            <span>{lang === 'ru' ? 'Подытог' : 'Аралык жыйынтык'}</span>
+            <span>{lang === 'ru' ? 'Подытог (номинал)' : 'Аралык жыйынтык'}</span>
             <span>{formatSom(subtotal)}</span>
           </div>
           {discountAmt !== 0 && (
@@ -585,9 +973,15 @@ export const PosModule: React.FC = () => {
             </div>
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 17, fontWeight: 700, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
-            <span>{lang === 'ru' ? 'Итого к оплате' : 'Төлөм суммасы'}</span>
-            <span>{formatSom(total)}</span>
+            <span>{activeOrder.isHouseComp ? (lang === 'ru' ? 'Дом (по нулям)' : 'Үй (нөл боюнча)') : (lang === 'ru' ? 'Итого к оплате' : 'Төлөм суммасы')}</span>
+            <span>{formatSom(effectivePayable)}</span>
           </div>
+          {!activeOrder.isHouseComp && isForeign && curCode !== 'KGS' && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)' }}>
+              <span>{lang === 'ru' ? `В валюте (${curCode})` : `Валюта (${curCode})`}</span>
+              <strong>≈ {formatForeignAmount(effectivePayable, curCode)}</strong>
+            </div>
+          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <button
@@ -619,13 +1013,16 @@ export const PosModule: React.FC = () => {
             type="button"
             className="btn btn-primary"
             disabled={activeOrder.items.length === 0}
-            onClick={() => {
-              setCashTendered(String(total));
-              setPayOpen(true);
-            }}
+            onClick={openPaymentModal}
           >
             <CreditCard size={15} />
-            {lang === 'ru' ? `Оплата · ${formatSom(total)}` : `Төлөө · ${formatSom(total)}`}
+            {activeOrder.isHouseComp
+              ? lang === 'ru'
+                ? 'Закрыть стол хозяев · 0 сом (2 экз.)'
+                : 'Ээлер столун жабуу · 0 сом'
+              : lang === 'ru'
+              ? `Оплата · ${formatSom(total)}`
+              : `Төлөө · ${formatSom(total)}`}
           </button>
         </div>
       </div>
@@ -667,13 +1064,20 @@ export const PosModule: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
               <span style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 600 }}>#{dish.code}</span>
-              {dish.stopListed ? (
-                <span className="pill pill-dark">{lang === 'ru' ? 'Стоп' : 'Стоп'}</span>
-              ) : dish.remainingLimit !== undefined ? (
-                <span className="pill">{dish.remainingLimit} {lang === 'ru' ? 'ост.' : 'калды'}</span>
-              ) : dish.modifierGroupIds.length > 0 ? (
-                <span className="pill pill-outline">+ {lang === 'ru' ? 'мод.' : 'кош.'}</span>
-              ) : null}
+              <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                {dish.flagged && currentStaff.permissions.canViewFlaggedDishes && (
+                  <span className="flag-badge" title={dish.flagNote ? tx(dish.flagNote, lang) : ''}>
+                    <Flag size={10} />
+                  </span>
+                )}
+                {dish.stopListed ? (
+                  <span className="pill pill-dark">{lang === 'ru' ? 'Стоп' : 'Стоп'}</span>
+                ) : dish.remainingLimit !== undefined ? (
+                  <span className="pill">{dish.remainingLimit} {lang === 'ru' ? 'ост.' : 'калды'}</span>
+                ) : dish.modifierGroupIds.length > 0 ? (
+                  <span className="pill pill-outline">+ {lang === 'ru' ? 'мод.' : 'кош.'}</span>
+                ) : null}
+              </div>
             </div>
             <div style={{ fontWeight: 600, fontSize: 13 }}>{tx(dish.name, lang)}</div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
@@ -699,9 +1103,10 @@ export const PosModule: React.FC = () => {
               onClick={() => setSelectedOrderId(o.id)}
             >
               {o.tableNumber ? `${tx(UI.common.table, lang)} ${o.tableNumber}` : (lang === 'ru' ? 'Быстрый' : 'Тез')} · {o.orderNumber}
+              {o.isHouseComp ? ' (0)' : ''}
             </button>
           ))}
-          <button type="button" className="btn btn-sm" onClick={createFastOrder}>
+          <button type="button" className="btn btn-sm" onClick={() => createFastOrder({ takenViaMobile: isMobile })}>
             <Plus size={13} />
             {tx(UI.common.quickOrder, lang)}
           </button>
@@ -727,7 +1132,7 @@ export const PosModule: React.FC = () => {
               className={`seg-btn ${mobilePane === 'ticket' ? 'active' : ''}`}
               onClick={() => setMobilePane('ticket')}
             >
-              {tx(UI.mobile.order, lang)} ({itemsCount}) · {formatSom(total)}
+              {tx(UI.mobile.order, lang)} ({itemsCount}) · {formatSom(effectivePayable)}
             </button>
           </div>
 
@@ -808,7 +1213,7 @@ export const PosModule: React.FC = () => {
                 <div className="pos-mobile-sticky-bar">
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 14 }}>
-                      {itemsCount} {lang === 'ru' ? 'поз.' : 'тамак'} · {formatSom(total)}
+                      {itemsCount} {lang === 'ru' ? 'поз.' : 'тамак'} · {formatSom(effectivePayable)}
                     </div>
                     {unsentCount > 0 && (
                       <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
@@ -832,10 +1237,7 @@ export const PosModule: React.FC = () => {
         </div>
       ) : (
         <div className="pos-layout">
-          {/* Left Pane: Live Order Ticket */}
           {renderTicketCard()}
-
-          {/* Right Pane: Touch Menu Grid */}
           {renderMenuPane()}
         </div>
       )}
@@ -960,54 +1362,179 @@ export const PosModule: React.FC = () => {
         )}
       </Modal>
 
-      {/* Payment Modal */}
+      {/* Payment Modal (Single / Split Cash+Non-cash / House Comp 0) */}
       <Modal
         open={payOpen}
         onClose={() => setPayOpen(false)}
-        title={lang === 'ru' ? 'Оплата и закрытие чека' : 'Төлөм жана чекти жабуу'}
+        title={lang === 'ru' ? 'Оплата, разделение и печать чека' : 'Төлөм, бөлүү жана чек басуу'}
         footer={
           <>
             <button type="button" className="btn" onClick={() => setPayOpen(false)}>{tx(UI.common.cancel, lang)}</button>
-            <button type="submit" form="pos-pay-form" className="btn btn-primary">{lang === 'ru' ? 'Пробить чек' : 'Чекти жабуу'}</button>
+            <button
+              type="submit"
+              form="pos-pay-form"
+              className="btn btn-primary"
+              disabled={payMode === 'split' && splitRemainder !== 0}
+            >
+              {payMode === 'house_comp'
+                ? lang === 'ru'
+                  ? 'Закрыть по нулям (0 сом)'
+                  : 'Нөл боюнча жабуу (0 сом)'
+                : hardwareSettings.printTwoCopies
+                ? lang === 'ru'
+                  ? 'Пробить (2 экз. + архив)'
+                  : 'Жабуу (2 нуска)'
+                : lang === 'ru'
+                ? 'Пробить чек'
+                : 'Чекти жабуу'}
+            </button>
           </>
         }
       >
         <form id="pos-pay-form" className="form-grid" onSubmit={handlePaySubmit}>
           <div style={{ padding: 12, borderRadius: 8, background: 'var(--bg-well)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 600 }}>{lang === 'ru' ? 'К оплате:' : 'Төлөм суммасы:'}</span>
-            <strong style={{ fontSize: 20 }}>{formatSom(total)}</strong>
-          </div>
-          <div className="field">
-            <label>{lang === 'ru' ? 'Способ оплаты' : 'Төлөм ыкмасы'}</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {(['card', 'cash', 'qr', 'bonus'] as PaymentMethod[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`btn ${payMethod === m ? 'btn-primary' : ''}`}
-                  onClick={() => setPayMethod(m)}
-                >
-                  {tx(UI.paymentMethods[m], lang)}
-                </button>
-              ))}
+            <div>
+              <div style={{ fontWeight: 600 }}>
+                {payMode === 'house_comp' ? (lang === 'ru' ? 'К оплате (Хозяева):' : 'Төлөм (Ээлер):') : (lang === 'ru' ? 'К оплате:' : 'Төлөм суммасы:')}
+              </div>
+              {activeOrder?.guestOrigin === 'foreign' && payMode !== 'house_comp' && (
+                <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                  {tx(UI.guestOrigin.foreign, lang)} · ≈ {formatForeignAmount(total, activeOrder.foreignCurrency ?? 'USD')}
+                </div>
+              )}
             </div>
+            <strong style={{ fontSize: 20 }}>{formatSom(payMode === 'house_comp' ? 0 : total)}</strong>
           </div>
-          {payMethod === 'cash' && (
-            <div className="form-row-2">
+
+          <div className="seg-control">
+            <button type="button" className={`seg-btn ${payMode === 'single' ? 'active' : ''}`} onClick={() => setPayMode('single')}>
+              {lang === 'ru' ? 'Один способ' : 'Бир ыкма'}
+            </button>
+            <button type="button" className={`seg-btn ${payMode === 'split' ? 'active' : ''}`} onClick={() => setPayMode('split')}>
+              {lang === 'ru' ? 'Нал + Безнал' : 'Накта + Карта'}
+            </button>
+            {currentStaff.permissions.canUseHouseComp && (
+              <button type="button" className={`seg-btn ${payMode === 'house_comp' ? 'active' : ''}`} onClick={() => setPayMode('house_comp')}>
+                {lang === 'ru' ? 'Дом (0 сом)' : 'Үй (0 сом)'}
+              </button>
+            )}
+          </div>
+
+          {payMode === 'single' && (
+            <>
               <div className="field">
-                <label>{lang === 'ru' ? 'Получено от гостя' : 'Алынган сумма'}</label>
-                <input className="input" type="number" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} />
+                <label>{lang === 'ru' ? 'Способ оплаты' : 'Төлөм ыкмасы'}</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {(['card', 'cash', 'qr', 'bonus'] as PaymentMethod[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`btn ${payMethod === m ? 'btn-primary' : ''}`}
+                      onClick={() => setPayMethod(m)}
+                    >
+                      {tx(UI.paymentMethods[m], lang)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {payMethod === 'cash' && (
+                <div className="form-row-2">
+                  <div className="field">
+                    <label>{lang === 'ru' ? 'Получено от гостя' : 'Алынган сумма'}</label>
+                    <input className="input" type="number" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label>{lang === 'ru' ? 'Сдача' : 'Кайтарым'}</label>
+                    <div style={{ height: 35, display: 'flex', alignItems: 'center', fontWeight: 700, fontSize: 15 }}>
+                      {formatSom(Math.max(0, (Number(cashTendered) || 0) - total))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {payMode === 'split' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="form-row-2">
+                <div className="field">
+                  <label>{tx(UI.paymentMethods.cash, lang)} (сом)</label>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <input className="input" type="number" min={0} value={splitCash} onChange={(e) => setSplitCash(e.target.value)} />
+                    <button type="button" className="btn btn-sm" onClick={() => setSplitCash(String(Math.max(0, cashAmtNum + splitRemainder)))}>
+                      =
+                    </button>
+                  </div>
+                </div>
+                <div className="field">
+                  <label>{tx(UI.paymentMethods.card, lang)} (сом)</label>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <input className="input" type="number" min={0} value={splitCard} onChange={(e) => setSplitCard(e.target.value)} />
+                    <button type="button" className="btn btn-sm" onClick={() => setSplitCard(String(Math.max(0, cardAmtNum + splitRemainder)))}>
+                      =
+                    </button>
+                  </div>
+                </div>
               </div>
               <div className="field">
-                <label>{lang === 'ru' ? 'Сдача' : 'Кайтарым'}</label>
-                <div style={{ height: 35, display: 'flex', alignItems: 'center', fontWeight: 700, fontSize: 15 }}>
-                  {formatSom(Math.max(0, (Number(cashTendered) || 0) - total))}
+                <label>{tx(UI.paymentMethods.qr, lang)} (сом)</label>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <input className="input" type="number" min={0} value={splitQr} onChange={(e) => setSplitQr(e.target.value)} />
+                  <button type="button" className="btn btn-sm" onClick={() => setSplitQr(String(Math.max(0, qrAmtNum + splitRemainder)))}>
+                    =
+                  </button>
                 </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', borderRadius: 6, background: 'var(--bg-surface-soft)', border: '1px solid var(--border)' }}>
+                <span>{lang === 'ru' ? 'Остаток к распределению:' : 'Бөлүнбөгөн калдык:'}</span>
+                <strong>{splitRemainder === 0 ? (lang === 'ru' ? 'Сходится (0 сом)' : 'Туура (0 сом)') : formatSom(splitRemainder)}</strong>
               </div>
             </div>
           )}
+
+          {payMode === 'house_comp' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="field">
+                <label>{lang === 'ru' ? 'Основание (Хозяева / Дом / Друзья)' : 'Себеби (Ээлер / Үй)'}</label>
+                <input className="input" required value={compReason} onChange={(e) => setCompReason(e.target.value)} />
+              </div>
+              <div style={{ padding: 10, borderRadius: 6, background: 'var(--bg-surface-soft)', border: '1px solid var(--border)', fontSize: 12, color: 'var(--ink-secondary)' }}>
+                {lang === 'ru'
+                  ? `Номинал блюд: ${formatSom(subtotal)}. Чек закроется по нулям (0 сом), не попадёт в кассовую выручку, но спишет продукты со склада и попадёт в отчёт «Дом / Хозяева».`
+                  : `Тамак номиналы: ${formatSom(subtotal)}. Чек 0 сом болуп жабылат, касса кирешесине кирбейт, бирок кампадан эсептен чыгарылат.`}
+              </div>
+            </div>
+          )}
+
+          {/* Print Copies, Local Archive & Sound Controls */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${hardwareSettings.printTwoCopies ? 'btn-primary' : ''}`}
+              onClick={() => updateHardwareSettings({ printTwoCopies: !hardwareSettings.printTwoCopies })}
+            >
+              <Printer size={12} /> 2 копии (Оригинал + Копия)
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${hardwareSettings.autoArchiveLocal ? 'btn-primary' : ''}`}
+              onClick={() => updateHardwareSettings({ autoArchiveLocal: !hardwareSettings.autoArchiveLocal })}
+            >
+              <Archive size={12} /> Архив на ПК
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${hardwareSettings.mutePrintSounds ? 'btn-primary' : ''}`}
+              onClick={() => updateHardwareSettings({ mutePrintSounds: !hardwareSettings.mutePrintSounds })}
+            >
+              {hardwareSettings.mutePrintSounds ? <VolumeX size={12} /> : <Volume2 size={12} />}
+              {hardwareSettings.mutePrintSounds ? 'Звук выкл.' : 'Звук вкл.'}
+            </button>
+          </div>
         </form>
       </Modal>
+
+      {renderReceiptModal()}
     </div>
   );
 };

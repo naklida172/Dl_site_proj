@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, Clock, Flame, Printer } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Archive, Check, Clock, Flag, Flame, Printer, Volume2, VolumeX } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { STATION_NAMES, UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
@@ -16,13 +16,31 @@ export const KitchenModule: React.FC = () => {
     togglePrintStation,
     dishes,
     toggleDishStopList,
+    toggleDishFlagged,
     setDishLimit,
+    currentStaff,
+    activeBakeryOperator,
+    setActiveBakeryOperator,
+    hardwareSettings,
+    updateHardwareSettings,
     notify,
   } = useRestaurant();
 
   const isMobile = useIsMobile();
-  const [stationFilter, setStationFilter] = useState<'all' | PrintStationId>('all');
+  const [stationFilter, setStationFilter] = useState<'all' | PrintStationId>(
+    currentStaff.roleKey === 'bakery_cook' ? 'pastry' : 'all'
+  );
+  const [onlyFlagged, setOnlyFlagged] = useState(false);
   const q = searchQuery.trim().toLowerCase();
+
+  useEffect(() => {
+    if (currentStaff.roleKey === 'bakery_cook') {
+      setStationFilter('pastry');
+    }
+  }, [currentStaff.roleKey]);
+
+  const canViewFlagged = currentStaff.permissions.canViewFlaggedDishes;
+  const canEditStop = currentStaff.permissions.canEditStopList;
 
   if (activeTab === 'kds') {
     const activeTickets = kitchenTickets.filter(
@@ -34,6 +52,38 @@ export const KitchenModule: React.FC = () => {
 
     return (
       <div>
+        {currentStaff.roleKey === 'bakery_cook' && currentStaff.sharedPairNames && currentStaff.sharedPairNames.length > 0 && (
+          <div className="card card-pad" style={{ marginBottom: 12, borderLeft: '3px solid var(--warning)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>
+                  {lang === 'ru' ? 'Повар выпечки для двоих (совместная смена)' : 'Эки наабайчы (биргелешкен нөөмөт)'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                  {lang === 'ru'
+                    ? `Сейчас за планшетом цеха Выпечки: ${activeBakeryOperator}`
+                    : `Азыр планшетте: ${activeBakeryOperator}`}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {currentStaff.sharedPairNames.map((op) => (
+                  <button
+                    key={op}
+                    type="button"
+                    className={`btn btn-sm ${activeBakeryOperator === op ? 'btn-primary' : ''}`}
+                    onClick={() => {
+                      setActiveBakeryOperator(op);
+                      notify(lang === 'ru' ? `Оператор выпечки: ${op}` : `Оператор: ${op}`);
+                    }}
+                  >
+                    {op}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="toolbar-row">
           <div className={isMobile ? 'hscroll-strip' : ''} style={isMobile ? undefined : { display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button
@@ -143,6 +193,94 @@ export const KitchenModule: React.FC = () => {
           </strong>
         </div>
 
+        <div className="card card-pad" style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {hardwareSettings.mutePrintSounds ? <VolumeX size={16} color="var(--warning)" /> : <Volume2 size={16} color="var(--success)" />}
+              <strong style={{ fontSize: 14 }}>
+                {lang === 'ru' ? 'Оборудование, звук и архив чеков' : 'Жабдуулар, үн жана чек архиви'}
+              </strong>
+            </div>
+            <span className="pill">
+              <Archive size={12} /> {lang === 'ru' ? 'Локальный архив активен' : 'Жергиликтүү архив күйүк'}
+            </span>
+          </div>
+
+          <div className="cards-grid" style={{ gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>
+                  {lang === 'ru' ? 'Отключить звук печати чеков' : 'Чек басуу үнүн өчүрүү'}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                  {lang === 'ru' ? 'Убирает звуковой сигнал POS при выходе чека' : 'Чек чыккандагы үндү өчүрөт'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`switch-btn ${hardwareSettings.mutePrintSounds ? 'on' : ''}`}
+                onClick={() => updateHardwareSettings({ mutePrintSounds: !hardwareSettings.mutePrintSounds })}
+              >
+                <span className="switch-thumb" />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>
+                  {lang === 'ru' ? 'Печатать 2 экземпляра (Оригинал + Копия)' : '2 нуска басуу (Оригинал + Көчүрмө)'}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                  {lang === 'ru' ? 'При закрытии счёта официантом' : 'Официант эсепти жапканда'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`switch-btn ${hardwareSettings.printTwoCopies ? 'on' : ''}`}
+                onClick={() => updateHardwareSettings({ printTwoCopies: !hardwareSettings.printTwoCopies })}
+              >
+                <span className="switch-thumb" />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>
+                  {lang === 'ru' ? 'Автосохранение чеков на ПК' : 'Чектерди компьютерге сактоо'}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                  {lang === 'ru' ? 'Локальный журнал в памяти браузера' : 'Браузердин эсиндеги архив'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`switch-btn ${hardwareSettings.autoArchiveLocal ? 'on' : ''}`}
+                onClick={() => updateHardwareSettings({ autoArchiveLocal: !hardwareSettings.autoArchiveLocal })}
+              >
+                <span className="switch-thumb" />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>
+                  {lang === 'ru' ? 'Скачивать .txt копию чека при закрытии' : 'Жапканда .txt көчүрмөсүн жүктөө'}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                  {lang === 'ru' ? 'Авто-файл на диск при каждой оплате' : 'Ар бир төлөмдө файл сактоо'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`switch-btn ${hardwareSettings.autoDownloadReceiptFile ? 'on' : ''}`}
+                onClick={() => updateHardwareSettings({ autoDownloadReceiptFile: !hardwareSettings.autoDownloadReceiptFile })}
+              >
+                <span className="switch-thumb" />
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div className="cards-grid">
           {printStations.map((st) => (
             <div key={st.id} className="card card-pad">
@@ -172,8 +310,13 @@ export const KitchenModule: React.FC = () => {
   }
 
   // Stop-List tab
-  const filteredDishes = dishes.filter((d) => !q || tx(d.name, lang).toLowerCase().includes(q) || d.code.includes(q));
+  const filteredDishes = dishes.filter((d) => {
+    const matchesSearch = !q || tx(d.name, lang).toLowerCase().includes(q) || d.code.includes(q);
+    const matchesFlag = !canViewFlagged || !onlyFlagged || Boolean(d.flagged);
+    return matchesSearch && matchesFlag;
+  });
   const stoppedCount = dishes.filter((d) => d.stopListed).length;
+  const flaggedCount = dishes.filter((d) => d.flagged).length;
 
   return (
     <div>
@@ -182,7 +325,22 @@ export const KitchenModule: React.FC = () => {
           <strong style={{ fontSize: 15 }}>
             {lang === 'ru' ? `Управление стоп-листом и лимитами (${stoppedCount} в стоп-листе)` : `Стоп-лист жана чектөөлөр (${stoppedCount} стопто)`}
           </strong>
+          {!canEditStop && (
+            <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+              {lang === 'ru' ? 'Режим просмотра: изменение стоп-листа ограничено для вашей роли.' : 'Көрүү режими гана.'}
+            </div>
+          )}
         </div>
+        {canViewFlagged && (
+          <button
+            type="button"
+            className={`btn btn-sm ${onlyFlagged ? 'btn-primary' : ''}`}
+            onClick={() => setOnlyFlagged((v) => !v)}
+          >
+            <Flag size={13} />
+            {lang === 'ru' ? `Отмеченные блюда (${flaggedCount})` : `Белгиленген тамактар (${flaggedCount})`}
+          </button>
+        )}
       </div>
 
       {isMobile ? (
@@ -191,9 +349,14 @@ export const KitchenModule: React.FC = () => {
             <div key={d.id} className="mobile-record-card">
               <div className="mobile-record-head">
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, flexWrap: 'wrap' }}>
                     <span className="pill">{d.code}</span>
                     <span className="pill">{tx(STATION_NAMES[d.stationId], lang)}</span>
+                    {canViewFlagged && d.flagged && (
+                      <span className="flag-badge">
+                        <Flag size={11} /> {d.flagNote ? tx(d.flagNote, lang) : (lang === 'ru' ? 'Отмечено' : 'Белгиленген')}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(d.name, lang)}</div>
                 </div>
@@ -207,6 +370,7 @@ export const KitchenModule: React.FC = () => {
                     type="number"
                     className="input"
                     style={{ width: 82, height: 32, minHeight: 32 }}
+                    disabled={!canEditStop}
                     value={d.remainingLimit ?? ''}
                     placeholder="∞"
                     min={0}
@@ -215,7 +379,7 @@ export const KitchenModule: React.FC = () => {
                       setDishLimit(d.id, val === '' ? undefined : Math.max(0, Number(val)));
                     }}
                   />
-                  {d.remainingLimit !== undefined && (
+                  {canEditStop && d.remainingLimit !== undefined && (
                     <button type="button" className="btn btn-sm" onClick={() => setDishLimit(d.id, undefined)}>
                       ∞
                     </button>
@@ -223,13 +387,25 @@ export const KitchenModule: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {canViewFlagged && (
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${d.flagged ? 'btn-primary' : ''}`}
+                      onClick={() => toggleDishFlagged(d.id, d.flagNote || { ru: 'Особый контроль шефа', ky: 'Ашпозчунун көзөмөлү' })}
+                      title={lang === 'ru' ? 'Отметить блюдо' : 'Тамакты белгилөө'}
+                    >
+                      <Flag size={12} />
+                    </button>
+                  )}
                   <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
                     {d.stopListed ? (lang === 'ru' ? 'Стоп' : 'Стоп') : (lang === 'ru' ? 'В наличии' : 'Бар')}
                   </span>
                   <button
                     type="button"
                     className={`switch-btn ${d.stopListed ? 'on' : ''}`}
+                    disabled={!canEditStop}
                     onClick={() => {
+                      if (!canEditStop) return;
                       toggleDishStopList(d.id);
                       notify(`${tx(d.name, lang)} ${!d.stopListed ? '→ Стоп-лист' : '→ Доступно'}`);
                     }}
@@ -251,6 +427,7 @@ export const KitchenModule: React.FC = () => {
                 <th>{lang === 'ru' ? 'Цех' : 'Цех'}</th>
                 <th>{lang === 'ru' ? 'Цена' : 'Баасы'}</th>
                 <th>{lang === 'ru' ? 'Лимит порций' : 'Порция чеги'}</th>
+                {canViewFlagged && <th>{lang === 'ru' ? 'Отметка (Шеф/Админ)' : 'Белги'}</th>}
                 <th>{lang === 'ru' ? 'В стоп-листе' : 'Стоп-листте'}</th>
               </tr>
             </thead>
@@ -258,7 +435,12 @@ export const KitchenModule: React.FC = () => {
               {filteredDishes.map((d) => (
                 <tr key={d.id}>
                   <td><span className="pill">{d.code}</span></td>
-                  <td style={{ fontWeight: 600 }}>{tx(d.name, lang)}</td>
+                  <td style={{ fontWeight: 600 }}>
+                    {tx(d.name, lang)}
+                    {canViewFlagged && d.flagged && d.flagNote && (
+                      <div style={{ fontSize: 11, color: 'var(--danger)', fontWeight: 500 }}>{tx(d.flagNote, lang)}</div>
+                    )}
+                  </td>
                   <td>{tx(STATION_NAMES[d.stationId], lang)}</td>
                   <td>{formatSom(d.price)}</td>
                   <td>
@@ -267,6 +449,7 @@ export const KitchenModule: React.FC = () => {
                         type="number"
                         className="input"
                         style={{ width: 78, height: 28 }}
+                        disabled={!canEditStop}
                         value={d.remainingLimit ?? ''}
                         placeholder="∞"
                         min={0}
@@ -275,18 +458,31 @@ export const KitchenModule: React.FC = () => {
                           setDishLimit(d.id, val === '' ? undefined : Math.max(0, Number(val)));
                         }}
                       />
-                      {d.remainingLimit !== undefined && (
+                      {canEditStop && d.remainingLimit !== undefined && (
                         <button type="button" className="btn btn-sm" onClick={() => setDishLimit(d.id, undefined)}>
                           ∞
                         </button>
                       )}
                     </div>
                   </td>
+                  {canViewFlagged && (
+                    <td>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${d.flagged ? 'btn-primary' : ''}`}
+                        onClick={() => toggleDishFlagged(d.id, d.flagNote || { ru: 'Особый контроль шефа', ky: 'Ашпозчунун көзөмөлү' })}
+                      >
+                        <Flag size={12} /> {d.flagged ? (lang === 'ru' ? 'Отмечено' : 'Белгиленген') : (lang === 'ru' ? 'Отметить' : 'Белгилөө')}
+                      </button>
+                    </td>
+                  )}
                   <td>
                     <button
                       type="button"
                       className={`switch-btn ${d.stopListed ? 'on' : ''}`}
+                      disabled={!canEditStop}
                       onClick={() => {
+                        if (!canEditStop) return;
                         toggleDishStopList(d.id);
                         notify(`${tx(d.name, lang)} ${!d.stopListed ? '→ Стоп-лист' : '→ Доступно'}`);
                       }}

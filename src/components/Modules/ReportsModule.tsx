@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Lock, Plus, Printer, Unlock } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Lock, MessageCircle, Plus, Printer, ShieldAlert, Unlock, UserCheck } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
-import { StaffAbsence, StaffPermissions } from '../../types';
+import { LText, StaffAbsence, StaffPermissions, StaffRoleKey } from '../../types';
 import { Modal } from '../Layout/Modal';
 
 export const ReportsModule: React.FC = () => {
@@ -13,11 +13,15 @@ export const ReportsModule: React.FC = () => {
     searchQuery,
     cashShift,
     cashOps,
+    closedChecks,
+    stockDocs,
     staff,
+    currentStaff,
+    switchStaff,
+    dispatchWhatsApp,
     weeklyShifts,
     staffAbsences,
     categories,
-    dishes,
     addCashDrawerOp,
     toggleCashShift,
     addStaffMember,
@@ -37,6 +41,8 @@ export const ReportsModule: React.FC = () => {
   const [staffModal, setStaffModal] = useState(false);
   const [sName, setSName] = useState('');
   const [sRole, setSRole] = useState('');
+  const [sRoleKey, setSRoleKey] = useState<StaffRoleKey>('waiter');
+  const [sSharedPair, setSSharedPair] = useState('');
   const [sPin, setSPin] = useState('6010');
 
   const [absModal, setAbsModal] = useState(false);
@@ -47,6 +53,29 @@ export const ReportsModule: React.FC = () => {
   const [abComment, setAbComment] = useState('');
 
   const q = searchQuery.trim().toLowerCase();
+
+  if (
+    !currentStaff.permissions.canCloseShift &&
+    !currentStaff.permissions.canViewFlaggedDishes &&
+    currentStaff.roleKey !== 'admin' &&
+    currentStaff.roleKey !== 'head_chef'
+  ) {
+    return (
+      <div className="card card-pad" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <ShieldAlert size={20} color="var(--warning)" />
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>
+            {lang === 'ru' ? 'Доступ к отчётам и персоналу ограничен ролью' : 'Отчётторго кирүү чектелген'}
+          </div>
+          <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+            {lang === 'ru'
+              ? `Текущий профиль «${currentStaff.name}» (${tx(currentStaff.role, lang)}) не имеет доступа к кассовым отчётам. Переключите роль в верхней панели.`
+              : `Учурдагы профиль (${tx(currentStaff.role, lang)}) отчётторго кире албайт.`}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (activeTab === 'shift') {
     const totalRev = cashShift.cashTotal + cashShift.cardTotal + cashShift.qrTotal + cashShift.bonusTotal;
@@ -113,7 +142,7 @@ export const ReportsModule: React.FC = () => {
           <div className="kpi-card">
             <div className="kpi-label">{lang === 'ru' ? 'Выручка смены' : 'Нөөмөт кирешеси'}</div>
             <div className="kpi-value">{formatSom(totalRev)}</div>
-            <div className="kpi-sub">{cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}</div>
+            <div className="kpi-sub">{cashShift.checksCount} {lang === 'ru' ? 'оплаченных чеков' : 'төлөнгөн чек'}</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-label">{tx(UI.paymentMethods.cash, lang)}</div>
@@ -126,6 +155,16 @@ export const ReportsModule: React.FC = () => {
           <div className="kpi-card">
             <div className="kpi-label">QR / MBank</div>
             <div className="kpi-value">{formatSom(cashShift.qrTotal)}</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">{lang === 'ru' ? 'Дом / Хозяева (0 сом)' : 'Үй / Ээлери (0 сом)'}</div>
+            <div className="kpi-value">{cashShift.compChecksCount} {lang === 'ru' ? 'чек.' : 'чек'}</div>
+            <div className="kpi-sub">{lang === 'ru' ? `Номинал: ${formatSom(cashShift.compTotal)} (вне выручки)` : `Номинал: ${formatSom(cashShift.compTotal)}`}</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">{lang === 'ru' ? 'Иностранцы' : 'Чет элдик коноктор'}</div>
+            <div className="kpi-value">{formatSom(cashShift.foreignRevenueTotal)}</div>
+            <div className="kpi-sub">{cashShift.foreignChecksCount} {lang === 'ru' ? 'чеков' : 'чек'}</div>
           </div>
         </div>
 
@@ -205,7 +244,29 @@ export const ReportsModule: React.FC = () => {
           open={xReportOpen}
           onClose={() => setXReportOpen(false)}
           title={`X-отчёт · ${tx(UI.common.shift, lang)} #${cashShift.shiftNumber}`}
-          footer={<button type="button" className="btn btn-primary" onClick={() => setXReportOpen(false)}>{tx(UI.common.close, lang)}</button>}
+          footer={
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const text = [
+                    `X-отчёт смена #${cashShift.shiftNumber}`,
+                    `Выручка: ${formatSom(totalRev)} (${cashShift.checksCount} чеков)`,
+                    `Нал: ${formatSom(cashShift.cashTotal)} | Карта: ${formatSom(cashShift.cardTotal)} | QR: ${formatSom(cashShift.qrTotal)}`,
+                    `Дом / Хозяева (0 сом): ${cashShift.compChecksCount} чеков (номинал ${formatSom(cashShift.compTotal)})`,
+                    `Иностранцы: ${cashShift.foreignChecksCount} чеков / ${formatSom(cashShift.foreignRevenueTotal)}`,
+                  ].join('\n');
+                  const url = dispatchWhatsApp('X-отчёт смены', text);
+                  window.open(url, '_blank', 'noopener,noreferrer');
+                }}
+              >
+                <MessageCircle size={14} />
+                {lang === 'ru' ? 'Отправить в WhatsApp' : 'WhatsAppка жөнөтүү'}
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => setXReportOpen(false)}>{tx(UI.common.close, lang)}</button>
+            </>
+          }
         >
           <div style={{ fontFamily: 'monospace', background: 'var(--bg-surface-soft)', padding: 14, borderRadius: 8, border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div>RESTAURANT CRM · RK7 PROTOTYPE</div>
@@ -217,8 +278,16 @@ export const ReportsModule: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>QR / MBank:</span><span>{formatSom(cashShift.qrTotal)}</span></div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Бонусы:</span><span>{formatSom(cashShift.bonusTotal)}</span></div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Возвраты:</span><span>{formatSom(cashShift.refundsTotal)}</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-secondary)' }}>
+              <span>Дом / Хозяева (0 сом):</span>
+              <span>{cashShift.compChecksCount} чек. ({formatSom(cashShift.compTotal)})</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-secondary)' }}>
+              <span>Иностранцы:</span>
+              <span>{cashShift.foreignChecksCount} чек. / {formatSom(cashShift.foreignRevenueTotal)}</span>
+            </div>
             <hr style={{ width: '100%', border: 'none', borderTop: '1px dashed var(--border-strong)' }} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}><span>ИТОГО:</span><span>{formatSom(totalRev)}</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}><span>ИТОГО (оплата):</span><span>{formatSom(totalRev)}</span></div>
           </div>
         </Modal>
       </div>
@@ -226,59 +295,92 @@ export const ReportsModule: React.FC = () => {
   }
 
   if (activeTab === 'olap') {
-    const catSales = [
-      { id: 'cat_nat', sum: 28400 },
-      { id: 'cat_hot', sum: 19600 },
-      { id: 'cat_bar', sum: 11200 },
-      { id: 'cat_cold', sum: 6800 },
-      { id: 'cat_soup', sum: 5400 },
-      { id: 'cat_des', sum: 3900 },
-    ];
-    const maxCat = Math.max(...catSales.map((c) => c.sum));
-    const totalOlap = catSales.reduce((a, b) => a + b.sum, 0);
+    const validChecks = closedChecks.filter((c) => !c.refunded);
+    const paidChecks = validChecks.filter((c) => !c.isHouseComp);
+    const compChecks = validChecks.filter((c) => c.isHouseComp);
+    const foreignChecks = paidChecks.filter((c) => c.guestOrigin === 'foreign');
+
+    const catMap = new Map<string, number>();
+    const dishMap = new Map<string, { name: LText; qty: number; sum: number }>();
+
+    paidChecks.forEach((chk) => {
+      chk.itemsSnapshot?.forEach((line) => {
+        catMap.set(line.categoryId, (catMap.get(line.categoryId) ?? 0) + line.lineTotal);
+        const prev = dishMap.get(line.dishId);
+        if (prev) {
+          prev.qty += line.qty;
+          prev.sum += line.lineTotal;
+        } else {
+          dishMap.set(line.dishId, { name: line.name, qty: line.qty, sum: line.lineTotal });
+        }
+      });
+    });
+
+    const catSales = Array.from(catMap.entries())
+      .map(([id, sum]) => ({ id, sum }))
+      .sort((a, b) => b.sum - a.sum);
+    const maxCat = Math.max(1, ...catSales.map((c) => c.sum));
+    const totalOlap = paidChecks.reduce((a, b) => a + b.total, 0);
+    const avgCheck = paidChecks.length > 0 ? Math.round(totalOlap / paidChecks.length) : 0;
+    const compNominalSum = compChecks.reduce((a, c) => a + (c.compNominalValue ?? c.subtotal), 0);
+    const foreignSum = foreignChecks.reduce((a, c) => a + c.total, 0);
+    const checkDeductionsCount = stockDocs.filter((d) => d.type === 'check_deduction').length;
+
+    const topDishes = Array.from(dishMap.values())
+      .sort((a, b) => b.sum - a.sum)
+      .slice(0, 8);
 
     return (
       <div>
         <div className="kpi-grid">
           <div className="kpi-card">
-            <div className="kpi-label">{lang === 'ru' ? 'Выручка (OLAP день)' : 'Күндүк киреше (OLAP)'}</div>
+            <div className="kpi-label">{lang === 'ru' ? 'Оплаченная выручка (чеки)' : 'Төлөнгөн киреше (OLAP)'}</div>
             <div className="kpi-value">{formatSom(totalOlap)}</div>
+            <div className="kpi-sub">{paidChecks.length} {lang === 'ru' ? 'чеков' : 'чек'}</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-label">{lang === 'ru' ? 'Средний чек' : 'Орточо чек'}</div>
-            <div className="kpi-value">{formatSom(2480)}</div>
+            <div className="kpi-value">{formatSom(avgCheck)}</div>
           </div>
           <div className="kpi-card">
-            <div className="kpi-label">{lang === 'ru' ? 'Средний Food Cost' : 'Орточо Food Cost'}</div>
-            <div className="kpi-value">27.4%</div>
+            <div className="kpi-label">{lang === 'ru' ? 'Хозяева / Дом (0 сом)' : 'Үй / Ээлери (0 сом)'}</div>
+            <div className="kpi-value">{compChecks.length} {lang === 'ru' ? 'чек.' : 'чек'}</div>
+            <div className="kpi-sub">{lang === 'ru' ? `Списано по ТТК: ${formatSom(compNominalSum)}` : `Номинал: ${formatSom(compNominalSum)}`}</div>
           </div>
           <div className="kpi-card">
-            <div className="kpi-label">{lang === 'ru' ? 'Оборачиваемость стола' : 'Стол алмашуусу'}</div>
-            <div className="kpi-value">3.2×</div>
+            <div className="kpi-label">{lang === 'ru' ? 'Иностранцы' : 'Чет элдиктер'}</div>
+            <div className="kpi-value">{formatSom(foreignSum)}</div>
+            <div className="kpi-sub">{foreignChecks.length} {lang === 'ru' ? 'чеков · Списаний: ' : 'чек · Чыгыш: '}{checkDeductionsCount}</div>
           </div>
         </div>
 
         <div className="form-row-2" style={{ alignItems: 'start' }}>
           <div className="card card-pad">
             <h3 style={{ margin: '0 0 14px', fontSize: 14.5 }}>
-              {lang === 'ru' ? 'Выручка по категориям меню' : 'Меню категориялары боюнча киреше'}
+              {lang === 'ru' ? 'Выручка по категориям меню (по закрытым чекам)' : 'Меню категориялары боюнча киреше'}
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-              {catSales.map((cs) => {
-                const cat = categories.find((c) => c.id === cs.id);
-                const pct = Math.round((cs.sum / maxCat) * 100);
-                return (
-                  <div key={cs.id}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <span>{cat ? tx(cat.name, lang) : cs.id}</span>
-                      <strong>{formatSom(cs.sum)}</strong>
+              {catSales.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+                  {lang === 'ru' ? 'Нет позиций в оплаченных чеках' : 'Маалымат жок'}
+                </div>
+              ) : (
+                catSales.map((cs) => {
+                  const cat = categories.find((c) => c.id === cs.id);
+                  const pct = Math.round((cs.sum / maxCat) * 100);
+                  return (
+                    <div key={cs.id}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span>{cat ? tx(cat.name, lang) : cs.id}</span>
+                        <strong>{formatSom(cs.sum)}</strong>
+                      </div>
+                      <div className="bar-track">
+                        <div className="bar-fill" style={{ width: `${pct}%` }} />
+                      </div>
                     </div>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -297,21 +399,54 @@ export const ReportsModule: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {[
-                    { dish: dishes[0], abc: 'A', qty: 24, sum: 18720 },
-                    { dish: dishes[7], abc: 'A', qty: 8, sum: 14800 },
-                    { dish: dishes[1], abc: 'B', qty: 19, sum: 9310 },
-                    { dish: dishes[9], abc: 'B', qty: 28, sum: 6720 },
-                  ].map((row, i) => (
-                    <tr key={i}>
-                      <td style={{ fontWeight: 600 }}>{row.dish ? tx(row.dish.name, lang) : '—'}</td>
-                      <td><span className={`pill ${row.abc === 'A' ? 'pill-dark' : 'pill-mid'}`}>{row.abc}</span></td>
-                      <td>{row.qty}</td>
-                      <td><strong>{formatSom(row.sum)}</strong></td>
-                    </tr>
-                  ))}
+                  {topDishes.map((row, i) => {
+                    const abc = i < 2 ? 'A' : i < 5 ? 'B' : 'C';
+                    return (
+                      <tr key={i}>
+                        <td style={{ fontWeight: 600 }}>{tx(row.name, lang)}</td>
+                        <td><span className={`pill ${abc === 'A' ? 'pill-dark' : 'pill-mid'}`}>{abc}</span></td>
+                        <td>{row.qty}</td>
+                        <td><strong>{formatSom(row.sum)}</strong></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+
+        <div className="card card-pad" style={{ marginTop: 14 }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: 14.5 }}>
+            {lang === 'ru' ? 'Учёт чеков: Дом / Хозяева (0 сом) и Иностранцы' : 'Чек эсеби: Үй / Ээлери (0 сом) жана Чет элдиктер'}
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 10 }}>
+            <div style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                {lang === 'ru' ? 'Чеки «Дом» (0 сом)' : '«Үй» чектери (0 сом)'}
+              </div>
+              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }}>{compChecks.length} чек. · 0 сом</div>
+              <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                {lang === 'ru' ? `Себестоимость/номинал: ${formatSom(compNominalSum)}` : `Номинал: ${formatSom(compNominalSum)}`}
+              </div>
+            </div>
+            <div style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                {lang === 'ru' ? 'Иностранные гости' : 'Чет элдик коноктор'}
+              </div>
+              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }}>{formatSom(foreignSum)}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                {foreignChecks.map((c) => `${c.checkNumber} (${c.foreignCurrency ?? 'USD'})`).join(', ') || '—'}
+              </div>
+            </div>
+            <div style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                {lang === 'ru' ? 'Складские списания по чекам' : 'Чек боюнча кампа чыгыштары'}
+              </div>
+              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }}>{checkDeductionsCount} док.</div>
+              <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                {lang === 'ru' ? 'Автосписание по техкартам' : 'ТТК боюнча автоматтык чыгыш'}
+              </div>
             </div>
           </div>
         </div>
@@ -536,6 +671,61 @@ export const ReportsModule: React.FC = () => {
   }
 
   // Staff & r_keeper Permissions Matrix
+  const roleDefaults: Record<StaffRoleKey, { label: { ru: string; ky: string }; perms: StaffPermissions }> = {
+    admin: {
+      label: UI.roles.admin,
+      perms: {
+        canVoidCheck: true,
+        canApplyDiscount: true,
+        canEditStopList: true,
+        canCloseShift: true,
+        canViewFlaggedDishes: true,
+        canManageOnlineMenu: true,
+        canManageInventory: true,
+        canUseHouseComp: true,
+      },
+    },
+    head_chef: {
+      label: UI.roles.head_chef,
+      perms: {
+        canVoidCheck: false,
+        canApplyDiscount: false,
+        canEditStopList: true,
+        canCloseShift: false,
+        canViewFlaggedDishes: true,
+        canManageOnlineMenu: true,
+        canManageInventory: true,
+        canUseHouseComp: false,
+      },
+    },
+    waiter: {
+      label: UI.roles.waiter,
+      perms: {
+        canVoidCheck: false,
+        canApplyDiscount: false,
+        canEditStopList: false,
+        canCloseShift: false,
+        canViewFlaggedDishes: false,
+        canManageOnlineMenu: false,
+        canManageInventory: false,
+        canUseHouseComp: true,
+      },
+    },
+    bakery_cook: {
+      label: UI.roles.bakery_cook,
+      perms: {
+        canVoidCheck: false,
+        canApplyDiscount: false,
+        canEditStopList: true,
+        canCloseShift: false,
+        canViewFlaggedDishes: false,
+        canManageOnlineMenu: false,
+        canManageInventory: true,
+        canUseHouseComp: false,
+      },
+    },
+  };
+
   const handleAddStaff = (e: React.FormEvent) => {
     e.preventDefault();
     if (!sName.trim()) return;
@@ -546,18 +736,28 @@ export const ReportsModule: React.FC = () => {
       .slice(0, 2)
       .map((x) => x[0].toUpperCase())
       .join('');
+    const sharedPair =
+      sRoleKey === 'bakery_cook'
+        ? sSharedPair
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean)
+        : undefined;
     addStaffMember({
       name: sName.trim(),
       initials: initials || 'НС',
-      role: sRole.trim() || { ru: 'Официант', ky: 'Официант' },
+      role: sRole.trim() ? { ru: sRole.trim(), ky: sRole.trim() } : roleDefaults[sRoleKey].label,
+      roleKey: sRoleKey,
+      sharedPairNames: sharedPair && sharedPair.length > 0 ? sharedPair : undefined,
       pinCode: sPin,
       onShift: true,
       ordersServed: 0,
       salesTotal: 0,
-      permissions: { canVoidCheck: false, canApplyDiscount: false, canEditStopList: false, canCloseShift: false },
+      permissions: roleDefaults[sRoleKey].perms,
     });
     setSName('');
     setSRole('');
+    setSSharedPair('');
     setStaffModal(false);
     notify(lang === 'ru' ? 'Сотрудник добавлен' : 'Кызматкер кошулду');
   };
@@ -567,6 +767,10 @@ export const ReportsModule: React.FC = () => {
     { key: 'canApplyDiscount', label: { ru: 'Скидки', ky: 'Арзандатуу' } },
     { key: 'canEditStopList', label: { ru: 'Стоп-лист', ky: 'Стоп-лист' } },
     { key: 'canCloseShift', label: { ru: 'Закрытие Z', ky: 'Z жабуу' } },
+    { key: 'canViewFlaggedDishes', label: { ru: 'Отмеченные блюда', ky: 'Белгилүү тамак' } },
+    { key: 'canManageOnlineMenu', label: { ru: 'Онлайн-меню', ky: 'Онлайн-меню' } },
+    { key: 'canManageInventory', label: { ru: 'Склады', ky: 'Кампалар' } },
+    { key: 'canUseHouseComp', label: { ru: 'Дом (0 сом)', ky: 'Үй (0 сом)' } },
   ];
 
   return (
@@ -592,7 +796,14 @@ export const ReportsModule: React.FC = () => {
                     <span className="avatar-circle" style={{ width: 32, height: 32 }}>{st.initials}</span>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: 14 }}>{st.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{tx(st.role, lang)}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                        {tx(st.role, lang)} · <span className="pill">{tx(UI.roles[st.roleKey], lang)}</span>
+                      </div>
+                      {st.sharedPairNames && st.sharedPairNames.length > 0 && (
+                        <div style={{ fontSize: 11, color: 'var(--warning)', marginTop: 2 }}>
+                          {lang === 'ru' ? 'Пара (2 повара):' : 'Жуп:'} {st.sharedPairNames.join(' & ')}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -603,8 +814,15 @@ export const ReportsModule: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="mobile-record-meta" style={{ justifyContent: 'space-between' }}>
+                <div className="mobile-record-meta" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                   <span>PIN: <span className="pill">{st.pinCode}</span></span>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${currentStaff.id === st.id ? 'btn-primary' : ''}`}
+                    onClick={() => switchStaff(st.id)}
+                  >
+                    <UserCheck size={12} /> {currentStaff.id === st.id ? (lang === 'ru' ? 'Активен' : 'Активдүү') : (lang === 'ru' ? 'Войти' : 'Кирүү')}
+                  </button>
                   <span>{lang === 'ru' ? 'Выручка' : 'Сатуу'}: <strong>{formatSom(st.salesTotal)}</strong></span>
                 </div>
 
@@ -631,13 +849,14 @@ export const ReportsModule: React.FC = () => {
             <thead>
               <tr>
                 <th>{lang === 'ru' ? 'Сотрудник' : 'Кызматкер'}</th>
-                <th>{lang === 'ru' ? 'Должность' : 'Кызматы'}</th>
+                <th>{lang === 'ru' ? 'Роль / Доступ' : 'Роль'}</th>
                 <th>PIN</th>
                 <th>{lang === 'ru' ? 'На смене' : 'Нөөмөттө'}</th>
                 {permKeys.map((pk) => (
                   <th key={pk.key}>{tx(pk.label, lang)}</th>
                 ))}
                 <th>{lang === 'ru' ? 'Выручка' : 'Сатуу'}</th>
+                <th>{lang === 'ru' ? 'Вход' : 'Кирүү'}</th>
               </tr>
             </thead>
             <tbody>
@@ -648,10 +867,20 @@ export const ReportsModule: React.FC = () => {
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span className="avatar-circle" style={{ width: 26, height: 26 }}>{st.initials}</span>
-                        <strong>{st.name}</strong>
+                        <div>
+                          <strong>{st.name}</strong>
+                          {st.sharedPairNames && st.sharedPairNames.length > 0 && (
+                            <div style={{ fontSize: 11, color: 'var(--warning)' }}>
+                              {st.sharedPairNames.join(' & ')}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </td>
-                    <td>{tx(st.role, lang)}</td>
+                    <td>
+                      <div>{tx(st.role, lang)}</div>
+                      <span className="pill">{tx(UI.roles[st.roleKey], lang)}</span>
+                    </td>
                     <td><span className="pill">{st.pinCode}</span></td>
                     <td>
                       <button type="button" className={`switch-btn ${st.onShift ? 'on' : ''}`} onClick={() => toggleStaffOnShift(st.id)}>
@@ -670,6 +899,15 @@ export const ReportsModule: React.FC = () => {
                       </td>
                     ))}
                     <td><strong>{formatSom(st.salesTotal)}</strong></td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${currentStaff.id === st.id ? 'btn-primary' : ''}`}
+                        onClick={() => switchStaff(st.id)}
+                      >
+                        <UserCheck size={12} /> {currentStaff.id === st.id ? (lang === 'ru' ? 'Активен' : 'Активдүү') : (lang === 'ru' ? 'Войти' : 'Кирүү')}
+                      </button>
+                    </td>
                   </tr>
                 ))}
             </tbody>
@@ -695,14 +933,29 @@ export const ReportsModule: React.FC = () => {
           </div>
           <div className="form-row-2">
             <div className="field">
-              <label>{lang === 'ru' ? 'Должность' : 'Кызматы'}</label>
-              <input className="input" value={sRole} onChange={(e) => setSRole(e.target.value)} />
+              <label>{lang === 'ru' ? 'Роль доступа (RBAC)' : 'Кирүү ролу'}</label>
+              <select className="input" value={sRoleKey} onChange={(e) => setSRoleKey(e.target.value as StaffRoleKey)}>
+                <option value="admin">{tx(UI.roles.admin, lang)}</option>
+                <option value="head_chef">{tx(UI.roles.head_chef, lang)}</option>
+                <option value="waiter">{tx(UI.roles.waiter, lang)}</option>
+                <option value="bakery_cook">{tx(UI.roles.bakery_cook, lang)}</option>
+              </select>
             </div>
             <div className="field">
               <label>PIN (4 цифры)</label>
               <input className="input" value={sPin} onChange={(e) => setSPin(e.target.value)} />
             </div>
           </div>
+          <div className="field">
+            <label>{lang === 'ru' ? 'Отображаемая должность (опц.)' : 'Кызматы (ыкт.)'}</label>
+            <input className="input" value={sRole} onChange={(e) => setSRole(e.target.value)} placeholder={tx(roleDefaults[sRoleKey].label, lang)} />
+          </div>
+          {sRoleKey === 'bakery_cook' && (
+            <div className="field">
+              <label>{lang === 'ru' ? 'Имена двух поваров (через запятую)' : 'Эки наабайчынын аттары'}</label>
+              <input className="input" value={sSharedPair} onChange={(e) => setSSharedPair(e.target.value)} placeholder="Алина Б., Гульмира Т." />
+            </div>
+          )}
         </form>
       </Modal>
     </div>

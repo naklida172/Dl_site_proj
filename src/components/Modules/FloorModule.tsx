@@ -14,6 +14,7 @@ export const FloorModule: React.FC = () => {
     tables,
     orders,
     reservations,
+    currentStaff,
     openTableOrder,
     addReservation,
     seatReservation,
@@ -415,7 +416,7 @@ export const FloorModule: React.FC = () => {
         className="btn btn-primary"
         onClick={() => {
           setInspectorSheetOpen(false);
-          openTableOrder(selectedTable.id);
+          openTableOrder(selectedTable.id, { takenViaMobile: isMobile });
         }}
       >
         <Receipt size={15} />
@@ -429,18 +430,44 @@ export const FloorModule: React.FC = () => {
       </button>
 
       {!selectedOrder && (
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            setInspectorSheetOpen(false);
-            setRTableId(selectedTable.id);
-            setResModalOpen(true);
-          }}
-        >
-          <CalendarPlus size={14} />
-          {lang === 'ru' ? 'Создать бронь' : 'Бронь түзүү'}
-        </button>
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: currentStaff.permissions.canUseHouseComp ? '1fr 1fr' : '1fr', gap: 6 }}>
+            {currentStaff.permissions.canUseHouseComp && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setInspectorSheetOpen(false);
+                  openTableOrder(selectedTable.id, { isHouseComp: true, takenViaMobile: isMobile });
+                }}
+              >
+                {lang === 'ru' ? 'Хозяева / Дом (0 сом)' : 'Ээлер / Үй (0 сом)'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setInspectorSheetOpen(false);
+                openTableOrder(selectedTable.id, { guestOrigin: 'foreign', foreignCurrency: 'USD', takenViaMobile: isMobile });
+              }}
+            >
+              {lang === 'ru' ? 'Иностранцы (USD)' : 'Чет элдиктер (USD)'}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setInspectorSheetOpen(false);
+              setRTableId(selectedTable.id);
+              setResModalOpen(true);
+            }}
+          >
+            <CalendarPlus size={14} />
+            {lang === 'ru' ? 'Создать бронь' : 'Бронь түзүү'}
+          </button>
+        </>
       )}
     </div>
   ) : null;
@@ -504,6 +531,7 @@ export const FloorModule: React.FC = () => {
           {effectiveFloorView === 'list' ? (
             <div className="floor-cards-grid">
               {visibleTables.map((tbl) => {
+                const tblOrder = tbl.activeOrderId ? orders.find((o) => o.id === tbl.activeOrderId) : undefined;
                 const sum = getOrderSum(tbl.activeOrderId);
                 const isSel = selectedTable?.id === tbl.id;
                 const isDark = tbl.status === 'precheck';
@@ -521,9 +549,13 @@ export const FloorModule: React.FC = () => {
                       <strong style={{ fontSize: 15 }}>
                         {tx(UI.common.table, lang)} {tbl.number}
                       </strong>
-                      <span style={{ fontSize: 11.5, opacity: 0.8, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                        <Users size={12} /> {tbl.guestCount ?? tbl.seats}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        {tblOrder?.isHouseComp && <span className="pill pill-dark">ДОМ · 0</span>}
+                        {tblOrder?.guestOrigin === 'foreign' && <span className="pill">ИН</span>}
+                        <span style={{ fontSize: 11.5, opacity: 0.8, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                          <Users size={12} /> {tbl.guestCount ?? tbl.seats}
+                        </span>
+                      </div>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                       <span
@@ -599,6 +631,7 @@ export const FloorModule: React.FC = () => {
           {/* Dot-grid Architectural Floor Canvas */}
           <div className="floor-canvas">
             {visibleTables.map((tbl) => {
+              const tblOrder = tbl.activeOrderId ? orders.find((o) => o.id === tbl.activeOrderId) : undefined;
               const sum = getOrderSum(tbl.activeOrderId);
               const isSel = selectedTable?.id === tbl.id;
               const dims =
@@ -623,8 +656,12 @@ export const FloorModule: React.FC = () => {
                       <Users size={11} /> {tbl.guestCount ?? tbl.seats}
                     </span>
                   </div>
-                  <div style={{ fontSize: 11, opacity: 0.85 }}>{tx(UI.tableStatus[tbl.status], lang)}</div>
-                  {sum > 0 && <div style={{ fontWeight: 700, fontSize: 12 }}>{formatSom(sum)}</div>}
+                  <div style={{ fontSize: 11, opacity: 0.85, display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <span>{tx(UI.tableStatus[tbl.status], lang)}</span>
+                    {tblOrder?.isHouseComp && <strong>· 0</strong>}
+                    {tblOrder?.guestOrigin === 'foreign' && <strong>· {tblOrder.foreignCurrency ?? 'USD'}</strong>}
+                  </div>
+                  {sum > 0 && <div style={{ fontWeight: 700, fontSize: 12 }}>{tblOrder?.isHouseComp ? '0 сом (Дом)' : formatSom(sum)}</div>}
                 </button>
               );
             })}

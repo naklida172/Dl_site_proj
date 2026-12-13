@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Phone, Plus, ShoppingCart } from 'lucide-react';
+import { ArrowRight, Building2, MessageCircle, PackagePlus, Phone, Plus, ShoppingCart } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
-import { StockDocType } from '../../types';
+import { BranchId, StockDocType, WarehouseZoneId } from '../../types';
 import { Modal } from '../Layout/Modal';
 
 export const InventoryModule: React.FC = () => {
@@ -11,13 +11,16 @@ export const InventoryModule: React.FC = () => {
     lang,
     activeTab,
     searchQuery,
+    branches,
     ingredients,
     techCards,
     stockDocs,
     suppliers,
+    dispatchWhatsApp,
     addTechCardIngredient,
     addStockDocument,
     toggleStockDocStatus,
+    produceAndTransferBatch,
     addSupplier,
     orderFromSupplier,
     notify,
@@ -29,9 +32,26 @@ export const InventoryModule: React.FC = () => {
   const [addIngId, setAddIngId] = useState(ingredients[0]?.id ?? '');
   const [addQty, setAddQty] = useState('0.05');
 
+  // Stock filters (Bar, Bakery, Kitchen, Cold + Branch)
+  const [whFilter, setWhFilter] = useState<'all' | WarehouseZoneId>('all');
+  const [branchFilter, setBranchFilter] = useState<'all' | BranchId>('all');
+
+  // Batch production & inter-branch transfer modal/state
+  const mainBakeryDefault =
+    ingredients.find((i) => i.branchId === 'br_main' && i.warehouseId === 'bakery')?.id ?? ingredients[0]?.id ?? '';
+  const [batchModal, setBatchModal] = useState(false);
+  const [batchIngId, setBatchIngId] = useState(mainBakeryDefault);
+  const [batchSourceBranch, setBatchSourceBranch] = useState<BranchId>('br_main');
+  const [batchTargetBranch, setBatchTargetBranch] = useState<BranchId>('br_south');
+  const [batchProduced, setBatchProduced] = useState('100');
+  const [batchTransfer, setBatchTransfer] = useState('50');
+  const [batchNote, setBatchNote] = useState('');
+
+  // Stock Docs filter & modal
+  const [docTypeFilter, setDocTypeFilter] = useState<'all' | StockDocType>('all');
   const [docModal, setDocModal] = useState(false);
   const [docType, setDocType] = useState<StockDocType>('receipt');
-  const [docWh, setDocWh] = useState('Основная кухня');
+  const [docWh, setDocWh] = useState('Склад выпечки');
   const [docCount, setDocCount] = useState('6');
   const [docSum, setDocSum] = useState('24000');
 
@@ -81,7 +101,7 @@ export const InventoryModule: React.FC = () => {
         <div className="card card-pad">
           <div className="toolbar-row">
             <strong style={{ fontSize: 14 }}>
-              {lang === 'ru' ? 'Калькуляция ингредиентов (StoreHouse)' : 'Ингредиенттер калькуляциясы'}
+              {lang === 'ru' ? 'Калькуляция ингредиентов (StoreHouse · автосписание с чеков)' : 'Ингредиенттер калькуляциясы'}
             </strong>
             <button type="button" className="btn btn-sm btn-primary" onClick={() => setIngModal(true)}>
               <Plus size={14} />
@@ -179,7 +199,6 @@ export const InventoryModule: React.FC = () => {
                 </button>
               ))}
             </div>
-
             {tcDetailsPane}
           </div>
         )}
@@ -214,78 +233,350 @@ export const InventoryModule: React.FC = () => {
     );
   }
 
+  // Dedicated Warehouses: Bar, Bakery, Kitchen, Cold + Branch Filter
   if (activeTab === 'stocks') {
     const filtered = ingredients.filter(
-      (i) => !q || tx(i.name, lang).toLowerCase().includes(q) || i.code.toLowerCase().includes(q)
+      (i) =>
+        (whFilter === 'all' || i.warehouseId === whFilter) &&
+        (branchFilter === 'all' || i.branchId === branchFilter) &&
+        (!q || tx(i.name, lang).toLowerCase().includes(q) || i.code.toLowerCase().includes(q))
     );
-    if (isMobile) {
-      return (
-        <div className="mobile-record-list">
-          {filtered.map((i) => {
-            const low = i.inStock < i.minStock;
-            return (
-              <div key={i.id} className="mobile-record-card">
-                <div className="mobile-record-head">
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                      <span className="pill">{i.code}</span>
-                      <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{tx(i.warehouse, lang)}</span>
+
+    const barCount = ingredients.filter((i) => i.warehouseId === 'bar').length;
+    const bakeryCount = ingredients.filter((i) => i.warehouseId === 'bakery').length;
+    const lowStockCount = ingredients.filter((i) => i.inStock < i.minStock).length;
+
+    return (
+      <div>
+        <div className="kpi-grid">
+          <div className="kpi-card">
+            <div className="kpi-label">{lang === 'ru' ? 'Склад бара' : 'Бар кампасы'}</div>
+            <div className="kpi-value">{barCount}</div>
+            <div className="kpi-sub">{lang === 'ru' ? 'позиций в учёте' : 'позиция'}</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">{lang === 'ru' ? 'Склад выпечки' : 'Наабайкана кампасы'}</div>
+            <div className="kpi-value">{bakeryCount}</div>
+            <div className="kpi-sub">{lang === 'ru' ? 'партии и сырьё' : 'партиялар'}</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">{lang === 'ru' ? 'Ниже минимума' : 'Аз калды'}</div>
+            <div className="kpi-value">{lowStockCount}</div>
+            <div className="kpi-sub">{lang === 'ru' ? 'требует закупа/передачи' : 'сатып алуу керек'}</div>
+          </div>
+        </div>
+
+        <div className="toolbar-row">
+          <div className={isMobile ? 'hscroll-strip' : ''} style={isMobile ? undefined : { display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`subnav-pill ${whFilter === 'all' ? 'active' : ''}`}
+              style={{ border: '1px solid var(--border)' }}
+              onClick={() => setWhFilter('all')}
+            >
+              {tx(UI.common.all, lang)} ({ingredients.length})
+            </button>
+            {(['kitchen', 'bar', 'bakery', 'cold'] as WarehouseZoneId[]).map((wz) => (
+              <button
+                key={wz}
+                type="button"
+                className={`subnav-pill ${whFilter === wz ? 'active' : ''}`}
+                style={{ border: '1px solid var(--border)' }}
+                onClick={() => setWhFilter(wz)}
+              >
+                {tx(UI.warehouseZones[wz], lang)}
+              </button>
+            ))}
+          </div>
+
+          <select
+            className="select"
+            style={isMobile ? { width: '100%' } : { width: 220 }}
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value as 'all' | BranchId)}
+          >
+            <option value="all">{lang === 'ru' ? 'Все филиалы' : 'Бардык филиалдар'}</option>
+            {branches.map((br) => (
+              <option key={br.id} value={br.id}>{tx(br.name, lang)}</option>
+            ))}
+          </select>
+        </div>
+
+        {isMobile ? (
+          <div className="mobile-record-list">
+            {filtered.map((i) => {
+              const low = i.inStock < i.minStock;
+              const br = branches.find((b) => b.id === i.branchId);
+              return (
+                <div key={i.id} className="mobile-record-card">
+                  <div className="mobile-record-head">
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+                        <span className="pill">{i.code}</span>
+                        <span className="pill">{tx(i.warehouse, lang)}</span>
+                        {br && <span className="pill">{tx(br.name, lang)}</span>}
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(i.name, lang)}</div>
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(i.name, lang)}</div>
+                    <span className={`pill ${low ? 'pill-dark' : ''}`}>
+                      {low ? (lang === 'ru' ? 'Требует закупа' : 'Сатып алуу керек') : (lang === 'ru' ? 'В норме' : 'Жетиштүү')}
+                    </span>
                   </div>
-                  <span className={`pill ${low ? 'pill-dark' : ''}`}>
-                    {low ? (lang === 'ru' ? 'Требует закупа' : 'Сатып алуу керек') : (lang === 'ru' ? 'В норме' : 'Жетиштүү')}
-                  </span>
+                  <div className="mobile-record-foot">
+                    <span style={{ fontSize: 12.5 }}>
+                      {lang === 'ru' ? 'Остаток' : 'Калдык'}: <strong>{i.inStock} {tx(i.unit, lang)}</strong>{' '}
+                      <span style={{ color: 'var(--ink-muted)' }}>(мин. {i.minStock})</span>
+                    </span>
+                    <strong>{formatSom(i.costPerUnit)}</strong>
+                  </div>
                 </div>
-                <div className="mobile-record-foot">
-                  <span style={{ fontSize: 12.5 }}>
-                    {lang === 'ru' ? 'Остаток' : 'Калдык'}: <strong>{i.inStock} {tx(i.unit, lang)}</strong>{' '}
-                    <span style={{ color: 'var(--ink-muted)' }}>(мин. {i.minStock})</span>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'ru' ? 'Код' : 'Код'}</th>
+                  <th>{lang === 'ru' ? 'Продукт / Партия' : 'Азык / Партия'}</th>
+                  <th>{lang === 'ru' ? 'Склад' : 'Кампа'}</th>
+                  <th>{lang === 'ru' ? 'Филиал' : 'Филиал'}</th>
+                  <th>{lang === 'ru' ? 'Остаток' : 'Калдык'}</th>
+                  <th>{lang === 'ru' ? 'Мин. запас' : 'Мин. чек'}</th>
+                  <th>{lang === 'ru' ? 'Учётная цена' : 'Баасы'}</th>
+                  <th>{tx(UI.common.status, lang)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((i) => {
+                  const low = i.inStock < i.minStock;
+                  const br = branches.find((b) => b.id === i.branchId);
+                  return (
+                    <tr key={i.id}>
+                      <td><span className="pill">{i.code}</span></td>
+                      <td style={{ fontWeight: 600 }}>{tx(i.name, lang)}</td>
+                      <td>{tx(i.warehouse, lang)}</td>
+                      <td style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{br ? tx(br.name, lang) : '—'}</td>
+                      <td><strong>{i.inStock} {tx(i.unit, lang)}</strong></td>
+                      <td>{i.minStock} {tx(i.unit, lang)}</td>
+                      <td>{formatSom(i.costPerUnit)}</td>
+                      <td>
+                        <span className={`pill ${low ? 'pill-dark' : ''}`}>
+                          {low ? (lang === 'ru' ? 'Требует закупа' : 'Сатып алуу керек') : (lang === 'ru' ? 'В норме' : 'Жетиштүү')}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Branches & Batch Production / Transfer (e.g. 100 baked -> 50 sent to branch)
+  if (activeTab === 'branches') {
+    const handleBatchSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      const prod = Math.max(0, Number(batchProduced) || 0);
+      const tr = Math.max(0, Number(batchTransfer) || 0);
+      produceAndTransferBatch({
+        ingredientId: batchIngId,
+        sourceBranchId: batchSourceBranch,
+        targetBranchId: batchTargetBranch,
+        producedQty: prod,
+        transferQty: tr,
+        note: batchNote.trim() || undefined,
+      });
+      setBatchNote('');
+      setBatchModal(false);
+      notify(
+        lang === 'ru'
+          ? `Партия проведена: выпуск +${prod}, передано в филиал ${tr}`
+          : `Партия өткөрүлдү: +${prod}, филиалга ${tr}`
+      );
+    };
+
+    const transferDocs = stockDocs.filter((d) => d.type === 'production' || d.type === 'transfer');
+
+    return (
+      <div>
+        <div className="toolbar-row">
+          <div>
+            <strong style={{ fontSize: 15 }}>
+              {lang === 'ru' ? 'Склады филиалов, партии выпечки и перемещения' : 'Филиал кампалары жана партия которуу'}
+            </strong>
+            <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+              {lang === 'ru'
+                ? 'Пример: выпекли партию 100 шт. в Центре → 50 шт. отправили на другой филиал'
+                : 'Мисалы: 100 даана бышырып → 50 даананы башка филиалга жөнөтүү'}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setBatchProduced('100');
+              setBatchTransfer('50');
+              setBatchModal(true);
+            }}
+          >
+            <PackagePlus size={15} />
+            {lang === 'ru' ? 'Выпуск партии и передача' : 'Партия чыгаруу жана которуу'}
+          </button>
+        </div>
+
+        <div className="cards-grid" style={{ marginBottom: 16 }}>
+          {branches.map((br) => {
+            const brItems = ingredients.filter((i) => i.branchId === br.id);
+            const totalVal = brItems.reduce((s, it) => s + it.inStock * it.costPerUnit, 0);
+            const bakeryQty = brItems
+              .filter((i) => i.warehouseId === 'bakery')
+              .reduce((s, it) => s + it.inStock, 0);
+            return (
+              <div key={br.id} className="card card-pad">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <span className={`pill ${br.isMain ? 'pill-dark' : ''}`}>
+                    <Building2 size={12} /> {br.isMain ? (lang === 'ru' ? 'Головной' : 'Негизги') : (lang === 'ru' ? 'Филиал' : 'Филиал')}
                   </span>
-                  <strong>{formatSom(i.costPerUnit)}</strong>
+                  <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{brItems.length} SKU</span>
+                </div>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{tx(br.name, lang)}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginBottom: 10 }}>{tx(br.address, lang)}</div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}>
+                  {brItems.slice(0, 4).map((it) => (
+                    <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                      <span style={{ color: 'var(--ink-secondary)' }}>{tx(it.name, lang)}</span>
+                      <strong>{it.inStock} {tx(it.unit, lang)}</strong>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+                  <span>{lang === 'ru' ? 'Выпечка:' : 'Наабайкана:'} <strong>{bakeryQty}</strong></span>
+                  <span>{lang === 'ru' ? 'Оценка:' : 'Баасы:'} <strong>{formatSom(totalVal)}</strong></span>
                 </div>
               </div>
             );
           })}
         </div>
-      );
-    }
 
-    return (
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>{lang === 'ru' ? 'Код' : 'Код'}</th>
-              <th>{lang === 'ru' ? 'Продукт' : 'Азык'}</th>
-              <th>{lang === 'ru' ? 'Склад' : 'Кампа'}</th>
-              <th>{lang === 'ru' ? 'Остаток' : 'Калдык'}</th>
-              <th>{lang === 'ru' ? 'Мин. запас' : 'Мин. чек'}</th>
-              <th>{lang === 'ru' ? 'Учётная цена' : 'Баасы'}</th>
-              <th>{tx(UI.common.status, lang)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((i) => {
-              const low = i.inStock < i.minStock;
-              return (
-                <tr key={i.id}>
-                  <td><span className="pill">{i.code}</span></td>
-                  <td style={{ fontWeight: 600 }}>{tx(i.name, lang)}</td>
-                  <td>{tx(i.warehouse, lang)}</td>
-                  <td><strong>{i.inStock} {tx(i.unit, lang)}</strong></td>
-                  <td>{i.minStock} {tx(i.unit, lang)}</td>
-                  <td>{formatSom(i.costPerUnit)}</td>
-                  <td>
-                    <span className={`pill ${low ? 'pill-dark' : ''}`}>
-                      {low ? (lang === 'ru' ? 'Требует закупа' : 'Сатып алуу керек') : (lang === 'ru' ? 'В норме' : 'Жетиштүү')}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="card card-pad">
+          <div className="toolbar-row">
+            <strong style={{ fontSize: 14 }}>
+              {lang === 'ru' ? 'Последние выпуски партий и передачи филиалам' : 'Акыркы партиялар жана которуулар'}
+            </strong>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                const msg = transferDocs
+                  .slice(0, 3)
+                  .map((d) => `${d.number}: ${d.note ? tx(d.note, 'ru') : tx(d.warehouse, 'ru')}`)
+                  .join('\n');
+                const url = dispatchWhatsApp('Филиалы', msg || 'Обновление остатков филиалов');
+                window.open(url, '_blank', 'noopener,noreferrer');
+                notify(lang === 'ru' ? 'Отчёт по филиалам отправлен в WhatsApp' : 'Филиал отчёту WhatsAppка жөнөтүлдү');
+              }}
+            >
+              <MessageCircle size={13} />
+              {lang === 'ru' ? 'Уведомить в WhatsApp' : 'WhatsAppка жөнөтүү'}
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {transferDocs.map((d) => (
+              <div
+                key={d.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  padding: '8px 10px',
+                  border: '1px solid var(--border)',
+                  borderRadius: 8,
+                  background: 'var(--bg-surface-soft)',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <strong>{d.number}</strong>
+                    <span className="pill pill-dark">{tx(UI.docTypes[d.type], lang)}</span>
+                    <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{d.responsible} · {d.date}</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, marginTop: 3 }}>
+                    {d.note ? tx(d.note, lang) : tx(d.warehouse, lang)}
+                  </div>
+                </div>
+                <strong>{formatSom(d.totalAmount)}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <Modal
+          open={batchModal}
+          onClose={() => setBatchModal(false)}
+          title={lang === 'ru' ? 'Выпуск партии и передача в филиал' : 'Партия чыгаруу жана филиалга которуу'}
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => setBatchModal(false)}>{tx(UI.common.cancel, lang)}</button>
+              <button type="submit" form="batch-transfer-form" className="btn btn-primary">
+                <ArrowRight size={14} /> {lang === 'ru' ? 'Провести партию' : 'Партияны өткөрүү'}
+              </button>
+            </>
+          }
+        >
+          <form id="batch-transfer-form" className="form-grid" onSubmit={handleBatchSubmit}>
+            <div className="field">
+              <label>{lang === 'ru' ? 'Позиция (Склад выпечки / Бар / Кухня)' : 'Позиция'}</label>
+              <select className="select" value={batchIngId} onChange={(e) => setBatchIngId(e.target.value)}>
+                {ingredients.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {tx(i.name, lang)} ({tx(i.warehouse, lang)} · ост. {i.inStock} {tx(i.unit, lang)})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-row-2">
+              <div className="field">
+                <label>{lang === 'ru' ? 'Произведено / добавлено' : 'Өндүрүлдү (+)'}</label>
+                <input className="input" type="number" min={0} value={batchProduced} onChange={(e) => setBatchProduced(e.target.value)} />
+              </div>
+              <div className="field">
+                <label>{lang === 'ru' ? 'Отправить в филиал' : 'Филиалга жөнөтүү'}</label>
+                <input className="input" type="number" min={0} value={batchTransfer} onChange={(e) => setBatchTransfer(e.target.value)} />
+              </div>
+            </div>
+            <div className="form-row-2">
+              <div className="field">
+                <label>{lang === 'ru' ? 'Откуда (филиал)' : 'Кайсы филиалдан'}</label>
+                <select className="select" value={batchSourceBranch} onChange={(e) => setBatchSourceBranch(e.target.value as BranchId)}>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>{tx(b.name, lang)}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>{lang === 'ru' ? 'Куда (филиал)' : 'Кайсы филиалга'}</label>
+                <select className="select" value={batchTargetBranch} onChange={(e) => setBatchTargetBranch(e.target.value as BranchId)}>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>{tx(b.name, lang)}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="field">
+              <label>{tx(UI.common.comment, lang)}</label>
+              <input className="input" value={batchNote} onChange={(e) => setBatchNote(e.target.value)} placeholder={lang === 'ru' ? 'Утренняя смена выпечки: 100 сделали, 50 в Юг' : ''} />
+            </div>
+          </form>
+        </Modal>
       </div>
     );
   }
@@ -446,14 +737,22 @@ export const InventoryModule: React.FC = () => {
     );
   }
 
-  // Stock Documents
+  // Stock Documents (All 6 types incl. Check Deductions & Productions)
   const handleAddDoc = (e: React.FormEvent) => {
     e.preventDefault();
-    const pref: Record<StockDocType, string> = { receipt: 'ПН', writeoff: 'СП', transfer: 'ПР', inventory: 'ИН' };
+    const pref: Record<StockDocType, string> = {
+      receipt: 'ПН',
+      writeoff: 'СП',
+      transfer: 'ПР',
+      inventory: 'ИН',
+      production: 'ВП',
+      check_deduction: 'СЧ',
+    };
     addStockDocument({
       number: `${pref[docType]}-${String(85 + stockDocs.length).padStart(4, '0')}`,
       type: docType,
       warehouse: docWh,
+      branchId: 'br_main',
       date: '20.11.2026',
       itemsCount: Number(docCount) || 1,
       totalAmount: Number(docSum) || 0,
@@ -464,12 +763,36 @@ export const InventoryModule: React.FC = () => {
     notify(lang === 'ru' ? 'Складская накладная создана' : 'Кампа кагазы түзүлдү');
   };
 
+  const visibleDocs = stockDocs.filter(
+    (d) =>
+      (docTypeFilter === 'all' || d.type === docTypeFilter) &&
+      (!q ||
+        d.number.toLowerCase().includes(q) ||
+        tx(d.warehouse, lang).toLowerCase().includes(q) ||
+        (d.checkNumber ?? '').toLowerCase().includes(q))
+  );
+
   return (
     <div>
       <div className="toolbar-row">
-        <strong style={{ fontSize: 15 }}>
-          {lang === 'ru' ? 'Приход, списание и инвентаризация' : 'Кирим, эсептен чыгаруу жана инвентаризация'}
-        </strong>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <strong style={{ fontSize: 15 }}>
+            {lang === 'ru' ? 'Приход, списания по чекам, выпуск партий и инвентаризация' : 'Кампа документтери жана чек боюнча эсептен чыгаруу'}
+          </strong>
+          <div className={isMobile ? 'hscroll-strip' : ''} style={isMobile ? undefined : { display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            {(['all', 'check_deduction', 'production', 'transfer', 'receipt', 'writeoff', 'inventory'] as const).map((tp) => (
+              <button
+                key={tp}
+                type="button"
+                className={`subnav-pill ${docTypeFilter === tp ? 'active' : ''}`}
+                style={{ border: '1px solid var(--border)', fontSize: 11.5 }}
+                onClick={() => setDocTypeFilter(tp)}
+              >
+                {tp === 'all' ? tx(UI.common.all, lang) : tx(UI.docTypes[tp], lang)}
+              </button>
+            ))}
+          </div>
+        </div>
         <button type="button" className="btn btn-primary" onClick={() => setDocModal(true)}>
           <Plus size={15} />
           {lang === 'ru' ? 'Создать накладную' : 'Кагаз түзүү'}
@@ -478,12 +801,13 @@ export const InventoryModule: React.FC = () => {
 
       {isMobile ? (
         <div className="mobile-record-list">
-          {stockDocs.map((d) => (
+          {visibleDocs.map((d) => (
             <div key={d.id} className="mobile-record-card">
               <div className="mobile-record-head">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <strong style={{ fontSize: 14 }}>{d.number}</strong>
                   <span className="pill">{tx(UI.docTypes[d.type], lang)}</span>
+                  {d.checkNumber && <span className="pill pill-dark">{d.checkNumber}</span>}
                 </div>
                 <button
                   type="button"
@@ -499,6 +823,7 @@ export const InventoryModule: React.FC = () => {
                 <span>{d.date}</span>
                 <span>{d.itemsCount} {lang === 'ru' ? 'поз.' : 'поз.'}</span>
               </div>
+              {d.note && <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{tx(d.note, lang)}</div>}
               <div className="mobile-record-foot">
                 <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{d.responsible}</span>
                 <strong style={{ fontSize: 15 }}>{formatSom(d.totalAmount)}</strong>
@@ -513,7 +838,7 @@ export const InventoryModule: React.FC = () => {
               <tr>
                 <th>№</th>
                 <th>{lang === 'ru' ? 'Операция' : 'Операция'}</th>
-                <th>{lang === 'ru' ? 'Склад' : 'Кампа'}</th>
+                <th>{lang === 'ru' ? 'Склад / Комментарий' : 'Кампа / Түшүндүрмө'}</th>
                 <th>{lang === 'ru' ? 'Дата' : 'Күнү'}</th>
                 <th>{lang === 'ru' ? 'Позиций' : 'Позиция'}</th>
                 <th>{tx(UI.common.sum, lang)}</th>
@@ -521,11 +846,17 @@ export const InventoryModule: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {stockDocs.map((d) => (
+              {visibleDocs.map((d) => (
                 <tr key={d.id}>
-                  <td><strong>{d.number}</strong></td>
+                  <td>
+                    <strong>{d.number}</strong>
+                    {d.checkNumber && <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{d.checkNumber}</div>}
+                  </td>
                   <td><span className="pill">{tx(UI.docTypes[d.type], lang)}</span></td>
-                  <td>{tx(d.warehouse, lang)}</td>
+                  <td>
+                    <div style={{ fontWeight: 500 }}>{tx(d.warehouse, lang)}</div>
+                    {d.note && <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>{tx(d.note, lang)}</div>}
+                  </td>
                   <td>{d.date}</td>
                   <td>{d.itemsCount}</td>
                   <td><strong>{formatSom(d.totalAmount)}</strong></td>
@@ -566,11 +897,17 @@ export const InventoryModule: React.FC = () => {
                 <option value="writeoff">{tx(UI.docTypes.writeoff, lang)}</option>
                 <option value="transfer">{tx(UI.docTypes.transfer, lang)}</option>
                 <option value="inventory">{tx(UI.docTypes.inventory, lang)}</option>
+                <option value="production">{tx(UI.docTypes.production, lang)}</option>
               </select>
             </div>
             <div className="field">
               <label>{lang === 'ru' ? 'Склад' : 'Кампа'}</label>
-              <input className="input" value={docWh} onChange={(e) => setDocWh(e.target.value)} />
+              <select className="select" value={docWh} onChange={(e) => setDocWh(e.target.value)}>
+                <option value="Основная кухня">Основная кухня</option>
+                <option value="Склад бара">Склад бара</option>
+                <option value="Склад выпечки">Склад выпечки</option>
+                <option value="Холодильная камера">Холодильная камера</option>
+              </select>
             </div>
           </div>
           <div className="form-row-2">

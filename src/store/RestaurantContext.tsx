@@ -3,8 +3,11 @@ import {
   AutoRule,
   BanquetDeal,
   BanquetStage,
+  BranchDef,
+  BranchId,
   CashDrawerOp,
   CashShift,
+  CheckLineSnapshot,
   ChecklistItem,
   ClosedCheck,
   ComboSet,
@@ -14,10 +17,13 @@ import {
   DeliveryStatus,
   DeliveryZone,
   DiscountRule,
+  ForeignCurrency,
   GuestInboxThread,
+  GuestOriginType,
   GuestProfile,
   GuestReview,
   GuestSegment,
+  HardwareSettings,
   IngredientStock,
   KitchenTicket,
   Lang,
@@ -50,11 +56,14 @@ import {
   SupplierItem,
   TechCard,
   ToastMessage,
+  WhatsAppDispatchLog,
 } from '../types';
 import {
+  DEFAULT_HARDWARE_SETTINGS,
   SEED_ALERTS,
   SEED_AUTO_RULES,
   SEED_BANQUETS,
+  SEED_BRANCHES,
   SEED_CAMPAIGNS,
   SEED_CASH_OPS,
   SEED_CATEGORIES,
@@ -91,7 +100,16 @@ import {
   SEED_TECHCARDS,
   SEED_WEEKLY_SHIFTS,
 } from '../data/mockData';
-import { RESTAURANT_MODULES } from '../i18n/translations';
+import { RESTAURANT_MODULES, tx } from '../i18n/translations';
+import {
+  buildWhatsAppUrl,
+  downloadReceiptFile,
+  loadArchivedReceipts,
+  loadHardwareSettings,
+  playPosChime,
+  saveArchivedReceipts,
+  saveHardwareSettings,
+} from '../utils/posHardware';
 
 interface RestaurantContextType {
   lang: Lang;
@@ -110,8 +128,21 @@ interface RestaurantContextType {
   // Floor & Reservations
   tables: RestaurantTable[];
   reservations: Reservation[];
-  openTableOrder: (tableId: string) => void;
-  createFastOrder: () => void;
+  openTableOrder: (
+    tableId: string,
+    opts?: {
+      isHouseComp?: boolean;
+      guestOrigin?: GuestOriginType;
+      foreignCurrency?: ForeignCurrency;
+      takenViaMobile?: boolean;
+    }
+  ) => void;
+  createFastOrder: (opts?: {
+    isHouseComp?: boolean;
+    guestOrigin?: GuestOriginType;
+    foreignCurrency?: ForeignCurrency;
+    takenViaMobile?: boolean;
+  }) => void;
   addReservation: (res: Omit<Reservation, 'id' | 'status'>) => void;
   seatReservation: (resId: string) => void;
 
@@ -120,6 +151,7 @@ interface RestaurantContextType {
   selectedOrderId: string;
   setSelectedOrderId: (id: string) => void;
   closedChecks: ClosedCheck[];
+  archivedChecks: ClosedCheck[];
   addDishToOrder: (
     orderId: string,
     dish: MenuDish,
@@ -133,9 +165,17 @@ interface RestaurantContextType {
   moveOrderItemToGuest: (orderId: string, itemId: string, seat: number) => void;
   transferOrderToTable: (orderId: string, targetTableId: string) => void;
   applyOrderDiscount: (orderId: string, discountId: string | undefined) => void;
+  setOrderMeta: (
+    orderId: string,
+    patch: Partial<Pick<OrderTicket, 'isHouseComp' | 'compReason' | 'guestOrigin' | 'foreignCurrency' | 'takenViaMobile'>>
+  ) => void;
   requestPrecheck: (orderId: string) => void;
   sendOrderToKitchen: (orderId: string) => void;
-  payAndCloseOrder: (orderId: string, payments: PaymentSplit[]) => void;
+  payAndCloseOrder: (
+    orderId: string,
+    payments: PaymentSplit[],
+    opts?: { isHouseComp?: boolean; compReason?: string }
+  ) => ClosedCheck | null;
   voidClosedCheck: (checkId: string) => void;
 
   // Kitchen & Stop-list
@@ -154,6 +194,10 @@ interface RestaurantContextType {
   setDishLimit: (dishId: string, limit: number | undefined) => void;
   toggleDishActive: (dishId: string) => void;
   addMenuDish: (dish: Omit<MenuDish, 'id'>) => void;
+  updateMenuDish: (dishId: string, patch: Partial<Omit<MenuDish, 'id'>>) => void;
+  deleteMenuDish: (dishId: string) => void;
+  toggleDishFlagged: (dishId: string, flagNote?: LText) => void;
+  toggleDishOnlineVisible: (dishId: string) => void;
   addModifierOption: (groupId: string, name: string, priceDelta: number) => void;
   addComboSet: (name: string, dishIds: string[], price: number, desc: string) => void;
   togglePriceSchedule: (id: string) => void;
@@ -179,7 +223,8 @@ interface RestaurantContextType {
   markAlertRead: (id: string) => void;
   markAllAlertsRead: () => void;
 
-  // Inventory, Tech Cards & Suppliers
+  // Inventory, Branches, Tech Cards & Suppliers
+  branches: BranchDef[];
   ingredients: IngredientStock[];
   techCards: TechCard[];
   stockDocs: StockDocument[];
@@ -187,6 +232,14 @@ interface RestaurantContextType {
   addTechCardIngredient: (tcId: string, ingredientId: string, grossQty: number) => void;
   addStockDocument: (doc: Omit<StockDocument, 'id'>) => void;
   toggleStockDocStatus: (docId: string) => void;
+  produceAndTransferBatch: (params: {
+    ingredientId: string;
+    sourceBranchId: BranchId;
+    targetBranchId: BranchId;
+    producedQty: number;
+    transferQty: number;
+    note?: string;
+  }) => void;
   addSupplier: (s: Omit<SupplierItem, 'id'>) => void;
   orderFromSupplier: (supplierId: string) => void;
 
@@ -222,10 +275,19 @@ interface RestaurantContextType {
   toggleRestIntegration: (id: string) => void;
   addSopArticle: (a: Omit<SopArticle, 'id'>) => void;
 
-  // Cash Shift, Staff & Weekly Schedule
+  // Cash Shift, Roles, Hardware, WhatsApp & Weekly Schedule
   cashShift: CashShift;
   cashOps: CashDrawerOp[];
   staff: StaffMember[];
+  currentStaffId: string;
+  currentStaff: StaffMember;
+  switchStaff: (staffId: string) => void;
+  activeBakeryOperator: string;
+  setActiveBakeryOperator: (name: string) => void;
+  hardwareSettings: HardwareSettings;
+  updateHardwareSettings: (patch: Partial<HardwareSettings>) => void;
+  whatsappLogs: WhatsAppDispatchLog[];
+  dispatchWhatsApp: (category: string, message: string, customPhone?: string) => string;
   weeklyShifts: StaffWeeklyShift[];
   staffAbsences: StaffAbsence[];
   addCashDrawerOp: (type: 'in' | 'out', amount: number, reason: string) => void;
@@ -257,6 +319,10 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [orders, setOrders] = useState<OrderTicket[]>(SEED_ORDERS);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(SEED_ORDERS[0]?.id ?? '');
   const [closedChecks, setClosedChecks] = useState<ClosedCheck[]>(SEED_CLOSED_CHECKS);
+  const [archivedChecks, setArchivedChecks] = useState<ClosedCheck[]>(() => {
+    const saved = loadArchivedReceipts();
+    return saved.length > 0 ? saved : SEED_CLOSED_CHECKS;
+  });
 
   const [kitchenTickets, setKitchenTickets] = useState<KitchenTicket[]>(SEED_KITCHEN_TICKETS);
   const [printStations, setPrintStations] = useState<PrintStation[]>(SEED_PRINT_STATIONS);
@@ -275,7 +341,8 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [guestInbox, setGuestInbox] = useState<GuestInboxThread[]>(SEED_GUEST_INBOX);
   const [alerts, setAlerts] = useState<RestaurantAlert[]>(SEED_ALERTS);
 
-  const [ingredients] = useState<IngredientStock[]>(SEED_INGREDIENTS);
+  const [branches] = useState<BranchDef[]>(SEED_BRANCHES);
+  const [ingredients, setIngredients] = useState<IngredientStock[]>(SEED_INGREDIENTS);
   const [techCards, setTechCards] = useState<TechCard[]>(SEED_TECHCARDS);
   const [stockDocs, setStockDocs] = useState<StockDocument[]>(SEED_STOCK_DOCS);
   const [suppliers, setSuppliers] = useState<SupplierItem[]>(SEED_SUPPLIERS);
@@ -297,8 +364,61 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [cashShift, setCashShift] = useState<CashShift>(SEED_SHIFT);
   const [cashOps, setCashOps] = useState<CashDrawerOp[]>(SEED_CASH_OPS);
   const [staff, setStaff] = useState<StaffMember[]>(SEED_STAFF);
+  const [currentStaffId, setCurrentStaffId] = useState<string>(SEED_STAFF[0]?.id ?? 'st1');
+  const [activeBakeryOperator, setActiveBakeryOperator] = useState<string>(
+    SEED_STAFF.find((s) => s.roleKey === 'bakery_cook')?.sharedPairNames?.[0] ?? 'Алина Бекова'
+  );
+  const [hardwareSettings, setHardwareSettings] = useState<HardwareSettings>(() =>
+    loadHardwareSettings(DEFAULT_HARDWARE_SETTINGS)
+  );
+  const [whatsappLogs, setWhatsappLogs] = useState<WhatsAppDispatchLog[]>([
+    {
+      id: 'wal-1',
+      time: '09:05',
+      phone: DEFAULT_HARDWARE_SETTINGS.whatsappManagerPhone,
+      category: 'Смена',
+      message: 'Открыта смена #42 (Айжан Садыкова). План зала и бар готовы.',
+    },
+  ]);
   const [weeklyShifts, setWeeklyShifts] = useState<StaffWeeklyShift[]>(SEED_WEEKLY_SHIFTS);
   const [staffAbsences, setStaffAbsences] = useState<StaffAbsence[]>(SEED_STAFF_ABSENCES);
+
+  const currentStaff = staff.find((s) => s.id === currentStaffId) ?? staff[0];
+  const actorName =
+    currentStaff.roleKey === 'bakery_cook' ? activeBakeryOperator : currentStaff.name;
+
+  const switchStaff = (staffId: string) => {
+    const found = staff.find((s) => s.id === staffId);
+    if (!found) return;
+    setCurrentStaffId(found.id);
+    if (found.roleKey === 'bakery_cook' && found.sharedPairNames?.[0]) {
+      setActiveBakeryOperator(found.sharedPairNames[0]);
+    }
+  };
+
+  const updateHardwareSettings = (patch: Partial<HardwareSettings>) => {
+    setHardwareSettings((prev) => {
+      const next: HardwareSettings = {
+        ...prev,
+        ...patch,
+        whatsappAutoNotify: {
+          ...prev.whatsappAutoNotify,
+          ...(patch.whatsappAutoNotify ?? {}),
+        },
+      };
+      saveHardwareSettings(next);
+      return next;
+    });
+  };
+
+  const dispatchWhatsApp = (category: string, message: string, customPhone?: string): string => {
+    const targetPhone = customPhone ?? hardwareSettings.whatsappManagerPhone;
+    setWhatsappLogs((prev) => [
+      { id: `wal-${Date.now()}`, time: nowHHMM(), phone: targetPhone, category, message },
+      ...prev,
+    ]);
+    return buildWhatsAppUrl(targetPhone, message);
+  };
 
   const notify = (text: string) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -318,7 +438,15 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   // Floor & Orders
-  const openTableOrder = (tableId: string) => {
+  const openTableOrder = (
+    tableId: string,
+    opts?: {
+      isHouseComp?: boolean;
+      guestOrigin?: GuestOriginType;
+      foreignCurrency?: ForeignCurrency;
+      takenViaMobile?: boolean;
+    }
+  ) => {
     const tbl = tables.find((t) => t.id === tableId);
     if (!tbl) return;
     if (tbl.activeOrderId) {
@@ -334,17 +462,22 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       type: 'dine_in',
       tableId: tbl.id,
       tableNumber: tbl.number,
-      waiter: 'Айжан С.',
+      waiter: actorName,
       guestsCount: tbl.seats,
       openedAt: nowHHMM(),
       precheckRequested: false,
       items: [],
+      isHouseComp: opts?.isHouseComp,
+      compReason: opts?.isHouseComp ? (lang === 'ru' ? 'Визит хозяев (дом)' : 'Ээлер келди (үй)') : undefined,
+      guestOrigin: opts?.guestOrigin ?? 'local',
+      foreignCurrency: opts?.foreignCurrency ?? (opts?.guestOrigin === 'foreign' ? 'USD' : 'KGS'),
+      takenViaMobile: opts?.takenViaMobile,
     };
     setOrders((prev) => [newOrder, ...prev]);
     setTables((prev) =>
       prev.map((t) =>
         t.id === tableId
-          ? { ...t, status: 'occupied', waiter: 'Айжан С.', guestCount: tbl.seats, openedAt: newOrder.openedAt, activeOrderId: newId }
+          ? { ...t, status: 'occupied', waiter: actorName, guestCount: tbl.seats, openedAt: newOrder.openedAt, activeOrderId: newId }
           : t
       )
     );
@@ -352,17 +485,26 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setActiveModule('pos', 'terminal');
   };
 
-  const createFastOrder = () => {
+  const createFastOrder = (opts?: {
+    isHouseComp?: boolean;
+    guestOrigin?: GuestOriginType;
+    foreignCurrency?: ForeignCurrency;
+    takenViaMobile?: boolean;
+  }) => {
     const newId = `ord-${Date.now()}`;
     const newOrder: OrderTicket = {
       id: newId,
       orderNumber: `ФЧ-${200 + orders.length + closedChecks.length}`,
       type: 'fast_check',
-      waiter: 'Айжан С.',
+      waiter: actorName,
       guestsCount: 1,
       openedAt: nowHHMM(),
       precheckRequested: false,
       items: [],
+      isHouseComp: opts?.isHouseComp,
+      guestOrigin: opts?.guestOrigin ?? 'local',
+      foreignCurrency: opts?.foreignCurrency ?? 'KGS',
+      takenViaMobile: opts?.takenViaMobile,
     };
     setOrders((prev) => [newOrder, ...prev]);
     setSelectedOrderId(newId);
@@ -484,6 +626,13 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, discountId } : o)));
   };
 
+  const setOrderMeta = (
+    orderId: string,
+    patch: Partial<Pick<OrderTicket, 'isHouseComp' | 'compReason' | 'guestOrigin' | 'foreignCurrency' | 'takenViaMobile'>>
+  ) => {
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...patch } : o)));
+  };
+
   const requestPrecheck = (orderId: string) => {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return;
@@ -491,6 +640,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (order.tableId) {
       setTables((prev) => prev.map((t) => (t.id === order.tableId ? { ...t, status: 'precheck' } : t)));
     }
+    playPosChime(hardwareSettings.mutePrintSounds, 'print');
   };
 
   const sendOrderToKitchen = (orderId: string) => {
@@ -544,11 +694,16 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         o.id === orderId ? { ...o, items: o.items.map((i) => ({ ...i, sentToKitchen: true })) } : o
       )
     );
+    playPosChime(hardwareSettings.mutePrintSounds, 'kitchen');
   };
 
-  const payAndCloseOrder = (orderId: string, payments: PaymentSplit[]) => {
+  const payAndCloseOrder = (
+    orderId: string,
+    payments: PaymentSplit[],
+    opts?: { isHouseComp?: boolean; compReason?: string }
+  ): ClosedCheck | null => {
     const order = orders.find((o) => o.id === orderId);
-    if (!order) return;
+    if (!order) return null;
     const subtotal = order.items.reduce(
       (sum, it) => sum + (it.unitPrice + it.modifiers.reduce((ms, m) => ms + m.priceDelta, 0)) * it.qty,
       0
@@ -557,26 +712,69 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const discountAmount = rule
       ? Math.round((subtotal * rule.percent) / 100) * (rule.kind === 'discount' ? 1 : -1)
       : 0;
-    const total = Math.max(0, subtotal - discountAmount);
+    const computedTotal = Math.max(0, subtotal - discountAmount);
+    const isHouseComp = Boolean(opts?.isHouseComp ?? order.isHouseComp);
+    const compReason = opts?.compReason ?? order.compReason ?? (isHouseComp ? 'Визит хозяев (дом)' : undefined);
+    const finalTotal = isHouseComp ? 0 : computedTotal;
+    const finalPayments: PaymentSplit[] = isHouseComp
+      ? [{ method: 'house_comp', amount: 0 }]
+      : payments;
 
+    const itemsSnapshot: CheckLineSnapshot[] = order.items.map((it) => {
+      const dish = dishes.find((d) => d.id === it.dishId);
+      const unitFull = it.unitPrice + it.modifiers.reduce((ms, m) => ms + m.priceDelta, 0);
+      return {
+        dishId: it.dishId,
+        categoryId: dish?.categoryId ?? 'cat_nat',
+        name: it.name,
+        qty: it.qty,
+        lineTotal: unitFull * it.qty,
+      };
+    });
+
+    const checkNumber = `Ч-${String(4220 + closedChecks.length).padStart(5, '0')}`;
+    const closedTime = nowHHMM();
     const newCheck: ClosedCheck = {
       id: `chk-${Date.now()}`,
-      checkNumber: `Ч-${String(4219 + closedChecks.length).padStart(5, '0')}`,
+      checkNumber,
       orderNumber: order.orderNumber,
       tableLabel: order.tableNumber
-        ? { ru: `Стол ${order.tableNumber}`, ky: `Стол ${order.tableNumber}` }
+        ? {
+            ru: isHouseComp ? `Стол ${order.tableNumber} (Хозяева)` : `Стол ${order.tableNumber}`,
+            ky: isHouseComp ? `Стол ${order.tableNumber} (Ээлер)` : `Стол ${order.tableNumber}`,
+          }
         : { ru: 'Быстрый чек', ky: 'Тез чек' },
       waiter: order.waiter,
-      closedAt: nowHHMM(),
+      closedAt: closedTime,
       subtotal,
       discountAmount: Math.max(0, discountAmount),
-      total,
-      payments,
+      total: finalTotal,
+      payments: finalPayments,
       itemsCount: order.items.reduce((a, b) => a + b.qty, 0),
       refunded: false,
+      isHouseComp,
+      compReason,
+      compNominalValue: isHouseComp ? subtotal : undefined,
+      guestOrigin: order.guestOrigin ?? 'local',
+      foreignCurrency: order.foreignCurrency ?? 'KGS',
+      itemsSnapshot,
+      copiesPrinted: hardwareSettings.printTwoCopies ? 2 : 1,
+      archivedLocally: hardwareSettings.autoArchiveLocal,
+      archivedAt: hardwareSettings.autoArchiveLocal ? `20.11.2026 ${closedTime}` : undefined,
     };
 
     setClosedChecks((prev) => [newCheck, ...prev]);
+    if (hardwareSettings.autoArchiveLocal) {
+      setArchivedChecks((prev) => {
+        const next = [newCheck, ...prev];
+        saveArchivedReceipts(next);
+        return next;
+      });
+    }
+    if (hardwareSettings.autoDownloadReceiptFile) {
+      downloadReceiptFile(newCheck, lang, hardwareSettings.printTwoCopies);
+    }
+
     const remainingOrders = orders.filter((o) => o.id !== orderId);
     setOrders(remainingOrders);
     setSelectedOrderId(remainingOrders[0]?.id ?? '');
@@ -596,14 +794,96 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       let card = prev.cardTotal;
       let qr = prev.qrTotal;
       let bonus = prev.bonusTotal;
-      payments.forEach((p) => {
-        if (p.method === 'cash') cash += p.amount;
-        if (p.method === 'card') card += p.amount;
-        if (p.method === 'qr') qr += p.amount;
-        if (p.method === 'bonus') bonus += p.amount;
-      });
-      return { ...prev, cashTotal: cash, cardTotal: card, qrTotal: qr, bonusTotal: bonus, checksCount: prev.checksCount + 1 };
+      if (!isHouseComp) {
+        finalPayments.forEach((p) => {
+          if (p.method === 'cash') cash += p.amount;
+          if (p.method === 'card') card += p.amount;
+          if (p.method === 'qr') qr += p.amount;
+          if (p.method === 'bonus') bonus += p.amount;
+        });
+      }
+      return {
+        ...prev,
+        cashTotal: cash,
+        cardTotal: card,
+        qrTotal: qr,
+        bonusTotal: bonus,
+        checksCount: prev.checksCount + 1,
+        compTotal: prev.compTotal + (isHouseComp ? subtotal : 0),
+        compChecksCount: prev.compChecksCount + (isHouseComp ? 1 : 0),
+        foreignChecksCount: prev.foreignChecksCount + (!isHouseComp && order.guestOrigin === 'foreign' ? 1 : 0),
+        foreignRevenueTotal: prev.foreignRevenueTotal + (!isHouseComp && order.guestOrigin === 'foreign' ? finalTotal : 0),
+      };
     });
+
+    // Deduct stock ingredients using TechCards for main branch & log StockDocument
+    const usageMap = new Map<string, number>();
+    order.items.forEach((it) => {
+      const tc = techCards.find((t) => t.dishId === it.dishId);
+      if (!tc) return;
+      tc.ingredients.forEach((ing) => {
+        usageMap.set(ing.ingredientId, (usageMap.get(ing.ingredientId) ?? 0) + ing.grossQty * it.qty);
+      });
+    });
+
+    if (usageMap.size > 0) {
+      let deductedCost = 0;
+      const lowAlerts: RestaurantAlert[] = [];
+      setIngredients((prev) =>
+        prev.map((ing) => {
+          const used = usageMap.get(ing.id);
+          if (!used) return ing;
+          deductedCost += used * ing.costPerUnit;
+          const nextStock = Math.max(0, Number((ing.inStock - used).toFixed(3)));
+          if (ing.inStock >= ing.minStock && nextStock < ing.minStock) {
+            lowAlerts.push({
+              id: `al-low-${Date.now()}-${ing.id}`,
+              source: { ru: 'Склад', ky: 'Кампа' },
+              title: {
+                ru: `Низкий остаток после чека ${checkNumber}: ${tx(ing.name, 'ru')} (${nextStock} < ${ing.minStock} ${tx(ing.unit, 'ru')})`,
+                ky: `${checkNumber} чектен кийин калдык аз: ${tx(ing.name, 'ky')} (${nextStock} < ${ing.minStock})`,
+              },
+              time: closedTime,
+              read: false,
+            });
+          }
+          return { ...ing, inStock: nextStock };
+        })
+      );
+      if (lowAlerts.length > 0) {
+        setAlerts((prev) => [...lowAlerts, ...prev]);
+      }
+      setStockDocs((prev) => [
+        {
+          id: `sd-chk-${Date.now()}`,
+          number: `СЧ-${String(100 + prev.length).padStart(4, '0')}`,
+          type: 'check_deduction',
+          warehouse: { ru: 'Автосписание по чеку', ky: 'Чек боюнча эсептен чыгаруу' },
+          branchId: 'br_main',
+          date: '20.11.2026',
+          itemsCount: usageMap.size,
+          totalAmount: Math.round(deductedCost),
+          status: 'conducted',
+          responsible: order.waiter,
+          checkNumber,
+          note: {
+            ru: isHouseComp ? `Списание по чеку хозяев ${checkNumber} (0 сом)` : `Автосписание по ТТК · чек ${checkNumber}`,
+            ky: `ТТК боюнча эсептен чыгаруу · чек ${checkNumber}`,
+          },
+        },
+        ...prev,
+      ]);
+    }
+
+    if (isHouseComp && hardwareSettings.whatsappAutoNotify.houseComp) {
+      dispatchWhatsApp(
+        'Хозяева (0 сом)',
+        `Чек по нулям ${checkNumber} (${order.tableNumber ? `Стол ${order.tableNumber}` : 'Быстрый чек'}): номинал ${subtotal} сом. Официант: ${order.waiter}. Причина: ${compReason ?? '—'}`
+      );
+    }
+
+    playPosChime(hardwareSettings.mutePrintSounds, 'print');
+    return newCheck;
   };
 
   const voidClosedCheck = (checkId: string) => {
@@ -645,7 +925,35 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const addMenuDish = (dish: Omit<MenuDish, 'id'>) => {
-    setDishes((prev) => [{ ...dish, id: `d-${Date.now()}` }, ...prev]);
+    setDishes((prev) => [{ onlineVisible: true, ...dish, id: `d-${Date.now()}` }, ...prev]);
+  };
+
+  const updateMenuDish = (dishId: string, patch: Partial<Omit<MenuDish, 'id'>>) => {
+    setDishes((prev) => prev.map((d) => (d.id === dishId ? { ...d, ...patch } : d)));
+  };
+
+  const deleteMenuDish = (dishId: string) => {
+    setDishes((prev) => prev.filter((d) => d.id !== dishId));
+  };
+
+  const toggleDishFlagged = (dishId: string, flagNote?: LText) => {
+    setDishes((prev) =>
+      prev.map((d) => {
+        if (d.id !== dishId) return d;
+        const nextFlagged = !d.flagged;
+        return {
+          ...d,
+          flagged: nextFlagged,
+          flagNote: nextFlagged ? (flagNote ?? d.flagNote ?? { ru: 'Отмечено на контроль', ky: 'Көзөмөлгө алынды' }) : d.flagNote,
+        };
+      })
+    );
+  };
+
+  const toggleDishOnlineVisible = (dishId: string) => {
+    setDishes((prev) =>
+      prev.map((d) => (d.id === dishId ? { ...d, onlineVisible: d.onlineVisible === false } : d))
+    );
   };
 
   const addModifierOption = (groupId: string, name: string, priceDelta: number) => {
@@ -820,6 +1128,111 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     );
   };
 
+  const produceAndTransferBatch = ({
+    ingredientId,
+    sourceBranchId,
+    targetBranchId,
+    producedQty,
+    transferQty,
+    note,
+  }: {
+    ingredientId: string;
+    sourceBranchId: BranchId;
+    targetBranchId: BranchId;
+    producedQty: number;
+    transferQty: number;
+    note?: string;
+  }) => {
+    const srcItem = ingredients.find((i) => i.id === ingredientId);
+    if (!srcItem) return;
+    const prod = Math.max(0, producedQty);
+    const tr = Math.max(0, transferQty);
+    const srcBranch = branches.find((b) => b.id === sourceBranchId);
+    const dstBranch = branches.find((b) => b.id === targetBranchId);
+
+    setIngredients((prev) => {
+      const updated = prev.map((ing) =>
+        ing.id === ingredientId
+          ? { ...ing, inStock: Math.max(0, Number((ing.inStock + prod - tr).toFixed(2))) }
+          : ing
+      );
+      if (tr <= 0 || sourceBranchId === targetBranchId) return updated;
+
+      const existingTarget = updated.find(
+        (ing) =>
+          ing.branchId === targetBranchId &&
+          tx(ing.name, 'ru') === tx(srcItem.name, 'ru') &&
+          ing.warehouseId === srcItem.warehouseId
+      );
+      if (existingTarget) {
+        return updated.map((ing) =>
+          ing.id === existingTarget.id ? { ...ing, inStock: Number((ing.inStock + tr).toFixed(2)) } : ing
+        );
+      }
+      return [
+        ...updated,
+        {
+          ...srcItem,
+          id: `ing-tr-${Date.now()}`,
+          code: `${srcItem.code}-${targetBranchId === 'br_south' ? 'Ю' : targetBranchId === 'br_osh' ? 'О' : 'Ц'}`,
+          branchId: targetBranchId,
+          inStock: tr,
+        },
+      ];
+    });
+
+    const docsToAdd: StockDocument[] = [];
+    if (prod > 0) {
+      docsToAdd.push({
+        id: `sd-prod-${Date.now()}`,
+        number: `ВП-${String(20 + stockDocs.length).padStart(4, '0')}`,
+        type: 'production',
+        warehouse: srcItem.warehouse,
+        branchId: sourceBranchId,
+        date: '20.11.2026',
+        itemsCount: prod,
+        totalAmount: Math.round(prod * srcItem.costPerUnit),
+        status: 'conducted',
+        responsible: actorName,
+        note: note
+          ? note
+          : {
+              ru: `Выпуск: ${tx(srcItem.name, 'ru')} (+${prod} ${tx(srcItem.unit, 'ru')})`,
+              ky: `Чыгаруу: ${tx(srcItem.name, 'ky')} (+${prod})`,
+            },
+      });
+    }
+    if (tr > 0 && sourceBranchId !== targetBranchId) {
+      docsToAdd.push({
+        id: `sd-tr-${Date.now() + 1}`,
+        number: `ПР-${String(40 + stockDocs.length).padStart(4, '0')}`,
+        type: 'transfer',
+        warehouse: srcItem.warehouse,
+        branchId: sourceBranchId,
+        targetBranchId,
+        targetWarehouse: dstBranch?.name,
+        date: '20.11.2026',
+        itemsCount: tr,
+        totalAmount: Math.round(tr * srcItem.costPerUnit),
+        status: 'conducted',
+        responsible: actorName,
+        note: {
+          ru: `${tx(srcBranch?.name ?? '', 'ru')} → ${tx(dstBranch?.name ?? '', 'ru')}: ${tx(srcItem.name, 'ru')} (${tr} ${tx(srcItem.unit, 'ru')})`,
+          ky: `${tx(srcBranch?.name ?? '', 'ky')} → ${tx(dstBranch?.name ?? '', 'ky')}: ${tr}`,
+        },
+      });
+    }
+    if (docsToAdd.length > 0) {
+      setStockDocs((prev) => [...docsToAdd, ...prev]);
+    }
+    if (hardwareSettings.whatsappAutoNotify.branchTransfer) {
+      dispatchWhatsApp(
+        'Филиалы / Партия',
+        `Партия: ${tx(srcItem.name, 'ru')} — произведено ${prod}, передано ${tr} ${tx(srcItem.unit, 'ru')} (${tx(srcBranch?.name ?? '', 'ru')} → ${tx(dstBranch?.name ?? '', 'ru')}). Отв.: ${actorName}`
+      );
+    }
+  };
+
   const addSupplier = (s: Omit<SupplierItem, 'id'>) => {
     setSuppliers((prev) => [...prev, { ...s, id: `sup-${Date.now()}` }]);
   };
@@ -914,6 +1327,13 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const toggleCashShift = () => {
+    if (cashShift.status === 'open' && hardwareSettings.whatsappAutoNotify.shiftClose) {
+      const paidRev = cashShift.cashTotal + cashShift.cardTotal + cashShift.qrTotal + cashShift.bonusTotal;
+      dispatchWhatsApp(
+        'Закрытие смены Z',
+        `Смена #${cashShift.shiftNumber} закрыта. Выручка: ${paidRev} сом (Нал: ${cashShift.cashTotal}, Карта: ${cashShift.cardTotal}, QR: ${cashShift.qrTotal}). Хозяева (0 сом): ${cashShift.compChecksCount} чек(ов) на номинал ${cashShift.compTotal} сом. Иностранцы: ${cashShift.foreignChecksCount}.`
+      );
+    }
     setCashShift((prev) =>
       prev.status === 'open'
         ? { ...prev, status: 'closed' }
@@ -921,13 +1341,17 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             shiftNumber: prev.shiftNumber + 1,
             status: 'open',
             openedAt: nowHHMM(),
-            cashier: 'Айжан Садыкова',
+            cashier: actorName,
             cashTotal: 0,
             cardTotal: 0,
             qrTotal: 0,
             bonusTotal: 0,
             checksCount: 0,
             refundsTotal: 0,
+            compTotal: 0,
+            compChecksCount: 0,
+            foreignChecksCount: 0,
+            foreignRevenueTotal: 0,
           }
     );
   };
@@ -993,12 +1417,14 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         selectedOrderId,
         setSelectedOrderId,
         closedChecks,
+        archivedChecks,
         addDishToOrder,
         updateOrderItemQty,
         removeOrderItem,
         moveOrderItemToGuest,
         transferOrderToTable,
         applyOrderDiscount,
+        setOrderMeta,
         requestPrecheck,
         sendOrderToKitchen,
         payAndCloseOrder,
@@ -1016,6 +1442,10 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setDishLimit,
         toggleDishActive,
         addMenuDish,
+        updateMenuDish,
+        deleteMenuDish,
+        toggleDishFlagged,
+        toggleDishOnlineVisible,
         addModifierOption,
         addComboSet,
         togglePriceSchedule,
@@ -1036,6 +1466,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         convertInboxToDelivery,
         markAlertRead,
         markAllAlertsRead,
+        branches,
         ingredients,
         techCards,
         stockDocs,
@@ -1043,6 +1474,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         addTechCardIngredient,
         addStockDocument,
         toggleStockDocStatus,
+        produceAndTransferBatch,
         addSupplier,
         orderFromSupplier,
         guests,
@@ -1076,6 +1508,15 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         cashShift,
         cashOps,
         staff,
+        currentStaffId,
+        currentStaff,
+        switchStaff,
+        activeBakeryOperator,
+        setActiveBakeryOperator,
+        hardwareSettings,
+        updateHardwareSettings,
+        whatsappLogs,
+        dispatchWhatsApp,
         weeklyShifts,
         staffAbsences,
         addCashDrawerOp,

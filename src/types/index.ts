@@ -107,6 +107,12 @@ export interface MenuDish {
   stopListed: boolean;
   remainingLimit?: number; // undefined = unlimited
   classification: LText;
+  flagged?: boolean;
+  flagNote?: LText;
+  onlineVisible?: boolean;
+  description?: LText;
+  weight?: string;
+  imageUrl?: string;
 }
 
 export interface ComboSet {
@@ -144,6 +150,9 @@ export interface OrderItem {
   stationId: PrintStationId;
 }
 
+export type GuestOriginType = 'local' | 'foreign';
+export type ForeignCurrency = 'KGS' | 'USD' | 'EUR' | 'KZT' | 'RUB';
+
 export interface OrderTicket {
   id: string;
   orderNumber: string;
@@ -156,13 +165,26 @@ export interface OrderTicket {
   precheckRequested: boolean;
   discountId?: string;
   items: OrderItem[];
+  isHouseComp?: boolean;
+  compReason?: string;
+  guestOrigin?: GuestOriginType;
+  foreignCurrency?: ForeignCurrency;
+  takenViaMobile?: boolean;
 }
 
-export type PaymentMethod = 'cash' | 'card' | 'qr' | 'bonus';
+export type PaymentMethod = 'cash' | 'card' | 'qr' | 'bonus' | 'house_comp';
 
 export interface PaymentSplit {
   method: PaymentMethod;
   amount: number;
+}
+
+export interface CheckLineSnapshot {
+  dishId: string;
+  categoryId: string;
+  name: LText;
+  qty: number;
+  lineTotal: number;
 }
 
 export interface ClosedCheck {
@@ -178,6 +200,15 @@ export interface ClosedCheck {
   payments: PaymentSplit[];
   itemsCount: number;
   refunded: boolean;
+  isHouseComp?: boolean;
+  compReason?: string;
+  compNominalValue?: number;
+  guestOrigin?: GuestOriginType;
+  foreignCurrency?: ForeignCurrency;
+  itemsSnapshot?: CheckLineSnapshot[];
+  copiesPrinted?: number;
+  archivedLocally?: boolean;
+  archivedAt?: string;
 }
 
 // 4. Kitchen (KDS & Service Print)
@@ -250,6 +281,16 @@ export interface DeliveryZone {
 }
 
 // 6. Inventory & Tech Cards (StoreHouse integration)
+export type BranchId = 'br_main' | 'br_south' | 'br_osh';
+export type WarehouseZoneId = 'kitchen' | 'bar' | 'bakery' | 'cold';
+
+export interface BranchDef {
+  id: BranchId;
+  name: LText;
+  address: LText;
+  isMain: boolean;
+}
+
 export interface IngredientStock {
   id: string;
   code: string;
@@ -259,6 +300,8 @@ export interface IngredientStock {
   minStock: number;
   costPerUnit: number;
   warehouse: LText;
+  warehouseId: WarehouseZoneId;
+  branchId: BranchId;
 }
 
 export interface TechCardIngredient {
@@ -279,7 +322,13 @@ export interface TechCard {
   ingredients: TechCardIngredient[];
 }
 
-export type StockDocType = 'receipt' | 'writeoff' | 'transfer' | 'inventory';
+export type StockDocType =
+  | 'receipt'
+  | 'writeoff'
+  | 'transfer'
+  | 'inventory'
+  | 'production'
+  | 'check_deduction';
 
 export interface StockDocument {
   id: string;
@@ -291,6 +340,11 @@ export interface StockDocument {
   totalAmount: number;
   status: 'conducted' | 'draft';
   responsible: string;
+  branchId?: BranchId;
+  targetBranchId?: BranchId;
+  targetWarehouse?: LText;
+  note?: LText;
+  checkNumber?: string;
 }
 
 // 7. Guests & Loyalty
@@ -337,6 +391,10 @@ export interface CashShift {
   bonusTotal: number;
   checksCount: number;
   refundsTotal: number;
+  compTotal: number;
+  compChecksCount: number;
+  foreignChecksCount: number;
+  foreignRevenueTotal: number;
 }
 
 export interface CashDrawerOp {
@@ -348,11 +406,17 @@ export interface CashDrawerOp {
   author: string;
 }
 
+export type StaffRoleKey = 'admin' | 'head_chef' | 'waiter' | 'bakery_cook';
+
 export interface StaffPermissions {
   canVoidCheck: boolean;
   canApplyDiscount: boolean;
   canEditStopList: boolean;
   canCloseShift: boolean;
+  canViewFlaggedDishes: boolean;
+  canManageOnlineMenu: boolean;
+  canManageInventory: boolean;
+  canUseHouseComp: boolean;
 }
 
 export interface StaffMember {
@@ -360,11 +424,36 @@ export interface StaffMember {
   name: string;
   initials: string;
   role: LText;
+  roleKey: StaffRoleKey;
+  sharedPairNames?: string[];
   pinCode: string;
   onShift: boolean;
   ordersServed: number;
   salesTotal: number;
   permissions: StaffPermissions;
+}
+
+export interface HardwareSettings {
+  mutePrintSounds: boolean;
+  printTwoCopies: boolean;
+  autoArchiveLocal: boolean;
+  autoDownloadReceiptFile: boolean;
+  whatsappManagerPhone: string;
+  whatsappAutoNotify: {
+    shiftClose: boolean;
+    houseComp: boolean;
+    lowStock: boolean;
+    flaggedDish: boolean;
+    branchTransfer: boolean;
+  };
+}
+
+export interface WhatsAppDispatchLog {
+  id: string;
+  time: string;
+  phone: string;
+  category: string;
+  message: string;
 }
 
 export interface ToastMessage {
