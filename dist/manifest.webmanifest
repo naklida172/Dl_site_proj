@@ -1,7 +1,7 @@
 {
-  "name": "CRM24 — Корпоративная CRM",
-  "short_name": "CRM24",
-  "description": "Мобильная CRM-система для управления сделками, задачами, чатами и складом",
+  "name": "admin.mebel.kg — CRM",
+  "short_name": "mebel.kg CRM",
+  "description": "Админ-панель и CRM-система классифайда mebel.kg: модерация, пользователи, заявки, финансы и поддержка",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -2,41 +2,44 @@ import React, { useEffect, useState } from 'react';
 import {
   Bell,
   Briefcase,
-  CalendarClock,
-  CalendarDays,
-  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Download,
-  Megaphone,
+  FileSpreadsheet,
+  LayoutDashboard,
+  LayoutTemplate,
+  LifeBuoy,
+  Lock,
   Menu,
-  MessageSquare,
   MoreHorizontal,
-  Package,
   Search,
+  Settings2,
+  ShieldCheck,
   Users,
-  Workflow,
+  Wallet,
   X,
 } from 'lucide-react';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { MODULES, UI, tx } from '../../i18n/translations';
 import { useAppData } from '../../store/AppDataContext';
 import { ModuleId } from '../../types';
+import { getAccess } from '../../utils/crmUtils';
+import { Modal } from './Modal';
 import { ToastStack } from './Toast';
 
 const ICON_MAP: Record<string, React.ReactNode> = {
-  Briefcase: <Briefcase size={16} strokeWidth={1.8} />,
-  MessageSquare: <MessageSquare size={16} strokeWidth={1.8} />,
-  CalendarDays: <CalendarDays size={16} strokeWidth={1.8} />,
-  CheckSquare: <CheckSquare size={16} strokeWidth={1.8} />,
-  CalendarClock: <CalendarClock size={16} strokeWidth={1.8} />,
-  Package: <Package size={16} strokeWidth={1.8} />,
-  Megaphone: <Megaphone size={16} strokeWidth={1.8} />,
-  Workflow: <Workflow size={16} strokeWidth={1.8} />,
+  LayoutDashboard: <LayoutDashboard size={16} strokeWidth={1.8} />,
+  ShieldCheck: <ShieldCheck size={16} strokeWidth={1.8} />,
   Users: <Users size={16} strokeWidth={1.8} />,
+  FileSpreadsheet: <FileSpreadsheet size={16} strokeWidth={1.8} />,
+  Wallet: <Wallet size={16} strokeWidth={1.8} />,
+  LifeBuoy: <LifeBuoy size={16} strokeWidth={1.8} />,
+  Briefcase: <Briefcase size={16} strokeWidth={1.8} />,
+  LayoutTemplate: <LayoutTemplate size={16} strokeWidth={1.8} />,
+  Settings2: <Settings2 size={16} strokeWidth={1.8} />,
 };
 
-const BOTTOM_NAV_IDS: ModuleId[] = ['crm', 'messenger', 'tasks', 'calendar'];
+const BOTTOM_NAV_IDS: ModuleId[] = ['dashboard', 'moderation', 'users', 'rfq'];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -50,22 +53,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setSidebarOpen,
     searchQuery,
     setSearchQuery,
-    chats,
-    events,
-    tasks,
-    deals,
-    bookings,
-    warehouseDocs,
-    campaigns,
-    robots,
-    employees,
-    notifications,
-    workdayActive,
-    workdayStart,
+    staff,
+    currentStaff,
+    switchStaff,
+    moderationQueue,
+    users,
+    rfqs,
+    disputes,
+    financeOps,
+    tickets,
+    amTasks,
+    banners,
+    auditLogs,
     notify,
   } = useAppData();
 
   const [moreOpen, setMoreOpen] = useState(false);
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
 
@@ -78,31 +82,38 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => window.removeEventListener('keydown', onKey);
   }, [moreOpen]);
 
-  const currentModuleDef = MODULES.find((m) => m.id === activeModule) ?? MODULES[0];
-  const bottomNavMods = BOTTOM_NAV_IDS.map((id) => MODULES.find((m) => m.id === id)!).filter(Boolean);
-  const moreMods = MODULES.filter((m) => !BOTTOM_NAV_IDS.includes(m.id));
-  const unreadNotifs = notifications.filter((n) => !n.read).length;
+  const allowedModules = MODULES.filter((m) => getAccess(currentStaff.role, m.id) !== 'none');
+  const currentModuleDef = allowedModules.find((m) => m.id === activeModule) ?? allowedModules[0] ?? MODULES[0];
+  const bottomNavMods = BOTTOM_NAV_IDS.map((id) => allowedModules.find((m) => m.id === id)!).filter(Boolean);
+  const moreMods = allowedModules.filter((m) => !BOTTOM_NAV_IDS.includes(m.id));
+
+  const pendingRefundsCount = financeOps.filter((f) => f.status === 'pending_admin').length;
+  const openTicketsCount = tickets.filter((t) => t.status !== 'resolved').length;
+  const urgentAlertCount =
+    moderationQueue.filter((m) => m.slaMinutesLeft <= 20).length +
+    pendingRefundsCount +
+    tickets.filter((t) => t.overdue).length;
 
   const getBadgeCount = (id: ModuleId): number => {
     switch (id) {
-      case 'messenger':
-        return chats.reduce((acc, c) => acc + c.unread, 0);
-      case 'calendar':
-        return events.length;
-      case 'tasks':
-        return tasks.filter((t) => t.stage !== 'done').length;
-      case 'crm':
-        return deals.length;
-      case 'booking':
-        return bookings.length;
-      case 'warehouse':
-        return warehouseDocs.length;
-      case 'marketing':
-        return campaigns.length;
-      case 'automation':
-        return robots.filter((r) => r.enabled).length;
-      case 'employees':
-        return employees.length;
+      case 'dashboard':
+        return 0;
+      case 'moderation':
+        return moderationQueue.length;
+      case 'users':
+        return users.filter((u) => u.status === 'pending_verify').length;
+      case 'rfq':
+        return rfqs.filter((r) => r.suspicious).length + disputes.filter((d) => d.status === 'open').length;
+      case 'finance':
+        return pendingRefundsCount;
+      case 'support':
+        return openTicketsCount;
+      case 'account_mgr':
+        return amTasks.filter((t) => !t.done).length;
+      case 'content':
+        return banners.filter((b) => b.active).length;
+      case 'system':
+        return auditLogs.length;
     }
   };
 
@@ -124,9 +135,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     }
   };
 
+  const roleBadgeLabel =
+    currentStaff.role === 'admin'
+      ? lang === 'ru'
+        ? 'Админ'
+        : 'Админ'
+      : currentStaff.role === 'financier'
+      ? lang === 'ru'
+        ? 'Финансист'
+        : 'Финансист'
+      : 'AM';
+
   return (
     <div className="app-shell">
-      {/* Top Panel */}
       <header className="topbar">
         <div className={`topbar-anchor ${sidebarOpen ? 'open' : 'closed'}`}>
           <button
@@ -143,8 +164,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
           <button type="button" className="anchor-brand anchor-brand-desktop" onClick={toggleSidebar}>
             <span className="anchor-brand-text">
-              <span className="anchor-logo-box">24</span>
-              <span>CRM</span>
+              <span className="anchor-logo-box">M</span>
+              <span>mebel.kg</span>
             </span>
             <span className="anchor-chevron">
               {sidebarOpen ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
@@ -152,12 +173,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </button>
 
           <div className="mobile-only-flex" style={{ alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <span className="anchor-logo-box">24</span>
+            <span className="anchor-logo-box">M</span>
             <span className="mobile-header-title">{tx(currentModuleDef.label, lang)}</span>
           </div>
         </div>
 
-        {/* Unique Top-Panel Options for Active Module */}
         <nav className="topbar-tabs-wrap" aria-label="Module options">
           {currentModuleDef.tabs.map((tab) => (
             <button
@@ -171,8 +191,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           ))}
         </nav>
 
-        {/* Right Utility Cluster */}
         <div className="topbar-utils">
+          <span className="sync-pill desktop-only-flex" title={tx(UI.common.syncNote, lang)}>
+            <span className="sync-dot" />
+            admin.mebel.kg
+          </span>
+
           <button
             type="button"
             className={`icon-btn mobile-only-flex ${showMobileSearch ? 'active' : ''}`}
@@ -210,35 +234,40 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="lang-switch desktop-only-flex" role="group" aria-label="Language switcher">
-            <button
-              type="button"
-              className={`lang-btn ${lang === 'ru' ? 'active' : ''}`}
-              onClick={() => setLang('ru')}
-            >
+            <button type="button" className={`lang-btn ${lang === 'ru' ? 'active' : ''}`} onClick={() => setLang('ru')}>
               RU
             </button>
-            <button
-              type="button"
-              className={`lang-btn ${lang === 'ky' ? 'active' : ''}`}
-              onClick={() => setLang('ky')}
-            >
+            <button type="button" className={`lang-btn ${lang === 'ky' ? 'active' : ''}`} onClick={() => setLang('ky')}>
               КЫР
             </button>
           </div>
 
+          {getAccess(currentStaff.role, 'moderation') !== 'none' && (
+            <button
+              type="button"
+              className="icon-btn"
+              title={lang === 'ru' ? 'Срочные сигналы (SLA / Возвраты / Просрочки)' : 'Ыкчам эскертүүлөр'}
+              onClick={() =>
+                handleSelectModule(
+                  pendingRefundsCount > 0 && currentStaff.role === 'admin' ? 'finance' : 'moderation',
+                  pendingRefundsCount > 0 && currentStaff.role === 'admin' ? 'manual_ops' : 'queue'
+                )
+              }
+            >
+              <Bell size={15} />
+              {urgentAlertCount > 0 && <span className="notif-badge">{urgentAlertCount}</span>}
+            </button>
+          )}
+
           <button
             type="button"
-            className="icon-btn"
-            title={lang === 'ru' ? 'Уведомления' : 'Билдирмелер'}
-            onClick={() => handleSelectModule('messenger', 'notifications')}
+            className="staff-switch-btn desktop-only-flex"
+            onClick={() => setRoleModalOpen(true)}
+            title={lang === 'ru' ? 'Переключить сотрудника / роль RBAC' : 'Ролду алмаштыруу'}
           >
-            <Bell size={15} />
-            {unreadNotifs > 0 && <span className="notif-badge">{unreadNotifs}</span>}
+            <span className="avatar-pill">{currentStaff.initials}</span>
+            <span style={{ fontSize: 12, fontWeight: 600 }}>{roleBadgeLabel}</span>
           </button>
-
-          <div className="avatar-pill desktop-only-flex" title="Азамат Беков">
-            АБ
-          </div>
         </div>
       </header>
 
@@ -265,11 +294,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       )}
 
-      {/* Body: Collapsible Left Side Panel + Main Content */}
       <div className="shell-body">
         <aside className={`sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
           <nav className="sidebar-nav" aria-label="Main modules">
-            {MODULES.map((mod) => {
+            {allowedModules.map((mod) => {
               const count = getBadgeCount(mod.id);
               const isActive = activeModule === mod.id;
               return (
@@ -283,22 +311,22 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     {ICON_MAP[mod.icon]}
                     <span className="sidebar-item-label">{tx(mod.label, lang)}</span>
                   </span>
-                  <span className="sidebar-count">{count}</span>
+                  {count > 0 && <span className="sidebar-count">{count}</span>}
                 </button>
               );
             })}
           </nav>
 
           <div className="sidebar-footer">
-            <span>{tx(UI.common.prototypeNote, lang)}</span>
-            <span>v1.0</span>
+            <span>{tx(UI.common.syncNote, lang)}</span>
+            <span>ТЗ v1.0</span>
           </div>
         </aside>
 
         <main className="main-content">{children}</main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation */}
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         {bottomNavMods.map((mod) => {
           const count = getBadgeCount(mod.id);
@@ -326,13 +354,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         >
           <span className="mobile-nav-icon-wrap">
             <MoreHorizontal size={18} strokeWidth={1.9} />
-            {unreadNotifs > 0 && <span className="mobile-nav-badge">{unreadNotifs}</span>}
+            {pendingRefundsCount + openTicketsCount > 0 && (
+              <span className="mobile-nav-badge">{pendingRefundsCount + openTicketsCount}</span>
+            )}
           </span>
           <span className="mobile-nav-label">{tx(UI.mobile.more, lang)}</span>
         </button>
       </nav>
 
-      {/* Mobile "More" Slide-Up Sheet */}
+      {/* Mobile More Sheet */}
       {moreOpen && (
         <div className="mobile-more-backdrop" onClick={() => setMoreOpen(false)}>
           <div
@@ -345,14 +375,21 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <div className="modal-sheet-handle" aria-hidden="true" />
             <div className="mobile-more-head">
               <div className="anchor-brand-text">
-                <span className="anchor-logo-box">24</span>
-                <span>CRM</span>
+                <span className="anchor-logo-box">M</span>
+                <span>admin.mebel.kg</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div className="mobile-user-chip">
-                  <span className="avatar-pill" style={{ width: 26, height: 26, fontSize: 10.5 }}>АБ</span>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>Азамат Беков</span>
-                </div>
+                <button
+                  type="button"
+                  className="mobile-user-chip"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setRoleModalOpen(true);
+                  }}
+                >
+                  <span className="avatar-pill" style={{ width: 24, height: 24, fontSize: 10 }}>{currentStaff.initials}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>{roleBadgeLabel}</span>
+                </button>
                 <button
                   type="button"
                   className="btn btn-icon"
@@ -370,48 +407,32 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <button
                   type="button"
                   className="workday-chip"
-                  onClick={() => handleSelectModule('employees', 'timetrack')}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setRoleModalOpen(true);
+                  }}
                 >
                   <span className="workday-dot-row">
-                    <span className={`workday-dot ${workdayActive ? '' : 'closed'}`} />
+                    <span className="workday-dot" />
                     <span>
-                      {workdayActive
-                        ? lang === 'ru'
-                          ? `Рабочий день с ${workdayStart}`
-                          : `Жумуш күнү ${workdayStart} бери`
-                        : lang === 'ru'
-                        ? 'Рабочий день завершён'
-                        : 'Жумуш күнү аяктады'}
+                      {currentStaff.name} · {tx(UI.roles[currentStaff.role], lang)}
                     </span>
                   </span>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{tx(UI.common.prototypeNote, lang)}</span>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>2FA {currentStaff.twoFaEnabled ? 'ON' : 'OFF'}</span>
                 </button>
 
                 <div className="mobile-more-actions-row">
                   <div className="lang-switch" role="group" aria-label="Language switcher">
-                    <button
-                      type="button"
-                      className={`lang-btn ${lang === 'ru' ? 'active' : ''}`}
-                      onClick={() => setLang('ru')}
-                    >
+                    <button type="button" className={`lang-btn ${lang === 'ru' ? 'active' : ''}`} onClick={() => setLang('ru')}>
                       RU
                     </button>
-                    <button
-                      type="button"
-                      className={`lang-btn ${lang === 'ky' ? 'active' : ''}`}
-                      onClick={() => setLang('ky')}
-                    >
+                    <button type="button" className={`lang-btn ${lang === 'ky' ? 'active' : ''}`} onClick={() => setLang('ky')}>
                       КЫР
                     </button>
                   </div>
 
                   {canInstall && !isInstalled && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      style={{ flex: 1 }}
-                      onClick={handleInstallClick}
-                    >
+                    <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={handleInstallClick}>
                       <Download size={15} />
                       {tx(UI.mobile.installApp, lang)}
                     </button>
@@ -435,7 +456,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     >
                       <div className="mobile-more-tile-top">
                         <span>{ICON_MAP[mod.icon]}</span>
-                        <span className={`badge ${isActive ? 'badge-dark' : ''}`}>{count}</span>
+                        {count > 0 && <span className={`badge ${isActive ? 'badge-dark' : ''}`}>{count}</span>}
                       </div>
                       <span className="mobile-more-tile-label">{tx(mod.label, lang)}</span>
                     </button>
@@ -446,6 +467,59 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </div>
       )}
+
+      {/* RBAC Role Switcher Modal */}
+      <Modal
+        open={roleModalOpen}
+        onClose={() => setRoleModalOpen(false)}
+        title={lang === 'ru' ? 'Профиль сотрудника и права RBAC (FR-CRM-01)' : 'Кызматкер профили жана RBAC укуктары'}
+        footer={
+          <button type="button" className="btn btn-primary" onClick={() => setRoleModalOpen(false)}>
+            {tx(UI.common.close, lang)}
+          </button>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+            {lang === 'ru'
+              ? 'Переключите учётную запись для проверки матрицы прав раздела 1 ТЗ (Админ, Финансист, Аккаунт-менеджер):'
+              : 'ТЗнын 1-бөлүмүндөгү укуктар матрицасын текшерүү үчүн профилди тандаңыз:'}
+          </div>
+
+          {staff.map((st) => {
+            const active = st.id === currentStaff.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                disabled={!st.active}
+                className={`role-card ${active ? 'active' : ''}`}
+                onClick={() => {
+                  switchStaff(st.id);
+                  setRoleModalOpen(false);
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span className="avatar-pill">{st.initials}</span>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>{st.name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      {tx(UI.roles[st.role], lang)} · IP: {st.allowedIp}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span className="badge">
+                    <Lock size={11} /> 2FA {st.twoFaEnabled ? 'ON' : 'OFF'}
+                  </span>
+                  {active && <span className="badge badge-dark">{lang === 'ru' ? 'Активен' : 'Активдүү'}</span>}
+                  {!st.active && <span className="badge">{lang === 'ru' ? 'Отключён' : 'Өчүрүлгөн'}</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
 
       <ToastStack />
     </div>

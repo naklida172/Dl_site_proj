@@ -7,9 +7,10 @@ interface ModalProps {
   title: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  wide?: boolean;
 }
 
-export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, footer }) => {
+export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, footer, wide }) => {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -23,7 +24,7 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, fo
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div className={`modal-box ${wide ? 'modal-wide' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="modal-sheet-handle" aria-hidden="true" />
         <div className="modal-head">
           <h3 className="modal-title">{title}</h3>

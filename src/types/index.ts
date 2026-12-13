@@ -1,20 +1,24 @@
 export type Lang = 'ru' | 'ky';
 
-export type LText = {
-  ru: string;
-  ky: string;
-} | string;
+export type LText =
+  | {
+      ru: string;
+      ky: string;
+    }
+  | string;
+
+export type StageTag = 'M1' | 'M2' | 'Э2';
 
 export type ModuleId =
-  | 'messenger'
-  | 'calendar'
-  | 'tasks'
-  | 'crm'
-  | 'booking'
-  | 'warehouse'
-  | 'marketing'
-  | 'automation'
-  | 'employees';
+  | 'dashboard'
+  | 'moderation'
+  | 'users'
+  | 'rfq'
+  | 'finance'
+  | 'support'
+  | 'account_mgr'
+  | 'content'
+  | 'system';
 
 export interface TabDef {
   id: string;
@@ -29,403 +33,398 @@ export interface ModuleDef {
   tabs: TabDef[];
 }
 
-// 1. Messenger
-export interface ChatMessage {
+// Section 1: Roles & RBAC
+export type CrmRole = 'admin' | 'financier' | 'account_manager';
+export type AccessLevel = 'full' | 'view' | 'none';
+
+export interface StaffAccount {
+  id: string;
+  name: string;
+  initials: string;
+  role: CrmRole;
+  email: string;
+  twoFaEnabled: boolean;
+  allowedIp: string;
+  active: boolean;
+  lastLogin: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  actorName: string;
+  actorRole: CrmRole;
+  module: ModuleId;
+  entityId: string;
+  entityLabel: string;
+  action: string;
+  beforeVal: string;
+  afterVal: string;
+}
+
+// Section 2.1: Users & Companies
+export type AccountType = 'company' | 'private';
+export type AccountStatus = 'active' | 'pending_verify' | 'verified' | 'blocked';
+export type TariffPlanId = 'free' | 'start' | 'business' | 'premium';
+export type AmPipelineStage = 'contact' | 'negotiation' | 'connected' | 'declined';
+
+export interface ImportReportEntry {
+  id: string;
+  date: string;
+  format: 'Excel' | 'CSV' | 'XML';
+  created: number;
+  updated: number;
+  errors: number;
+  summary: LText;
+}
+
+export interface CallLogEntry {
+  id: string;
+  time: string;
+  callerPhone: string;
+  durationSec: number;
+  status: 'answered' | 'missed';
+  recordingNote?: LText;
+}
+
+export interface StaffNoteEntry {
+  id: string;
+  author: string;
+  time: string;
+  text: string;
+}
+
+export interface BlockInfo {
+  reason: LText;
+  duration: '24h' | '7d' | 'forever';
+  blockedUntil: string;
+  blockedBy: string;
+}
+
+export interface UserAccount {
+  id: string;
+  type: AccountType;
+  name: string;
+  companyName?: string;
+  inn?: string;
+  requisites?: string;
+  phone: string;
+  email: string;
+  city: string;
+  registeredAt: string;
+  status: AccountStatus;
+  verifiedBadge: boolean;
+  docPreviewTitle?: string;
+  docNumber?: string;
+  tariff: TariffPlanId;
+  tariffExpiresAt?: string;
+  isFounder?: boolean;
+  bonusDays?: number;
+  balance: number;
+  contacts30d: number;
+  rfq30d: number;
+  complaintsCount: number;
+  blockInfo?: BlockInfo;
+  deviceId: string;
+  linkedAccountIds: string[];
+  staffNotes: StaffNoteEntry[];
+  assignedAmId?: string;
+  amPipelineStage?: AmPipelineStage;
+  amDeclineReason?: string;
+  importReports?: ImportReportEntry[];
+  callLogs?: CallLogEntry[];
+}
+
+export interface BlacklistEntry {
+  id: string;
+  phone: string;
+  deviceId: string;
+  reason: LText;
+  blockedUntil: string;
+  createdAt: string;
+  actor: string;
+}
+
+// Section 2.2, 2.5 (FR-CRM-50/51), 2.8 (FR-CRM-83): Moderation & Directories
+export type ListingStatus =
+  | 'pending'
+  | 'published'
+  | 'rejected'
+  | 'removed'
+  | 'sold'
+  | 'expired'
+  | 'blocked';
+
+export type ModerationItemType = 'listing' | 'company_verify' | 'complaint' | 'qa';
+
+export interface ComplaintMeta {
+  count: number;
+  reasons: string[];
+  soldPromptSentAt?: string;
+  autoHideAt48h?: boolean;
+}
+
+export interface ModerationQueueItem {
+  id: string;
+  itemType: ModerationItemType;
+  stageTag: StageTag;
+  slaMinutesLeft: number;
+  slaLimitMinutes: number;
+  createdAt: string;
+  categoryId: string;
+  city: string;
+  title: LText;
+  description: LText;
+  price?: number;
+  sellerId: string;
+  sellerName: string;
+  photos: string[];
+  attributes: Record<string, string>;
+  autoFlags: string[];
+  listingStatus?: ListingStatus;
+  sellerHistory: string[];
+  complaints?: ComplaintMeta;
+  qaQuestion?: LText;
+  qaListingTitle?: LText;
+  companyDocInfo?: {
+    inn: string;
+    docTitle: string;
+    docNumber: string;
+  };
+}
+
+export interface CategoryDir {
+  id: string;
+  name: { ru: string; ky: string };
+  attributes: string[];
+  active: boolean;
+  listingsCount: number;
+}
+
+export interface RejectionTemplate {
+  id: string;
+  code: string;
+  title: { ru: string; ky: string };
+  body: { ru: string; ky: string };
+}
+
+export interface PlatformLimits {
+  refundApprovalThreshold: number;
+  autoHideComplaintsCount: number;
+  duplicatePriceAnomalyPct: number;
+  maxFreeListingsPerUser: number;
+  monetizationTargets: {
+    listings: number;
+    companies: number;
+    rfqMonth: number;
+  };
+}
+
+export interface FeatureFlag {
+  id: string;
+  key: string;
+  label: { ru: string; ky: string };
+  stageTag: StageTag;
+  enabled: boolean;
+  description: { ru: string; ky: string };
+}
+
+// Section 2.3: RFQ & Leads
+export type RfqStatus = 'new' | 'dispatched' | 'claimed' | 'closed' | 'rejected';
+
+export interface RfqOrder {
+  id: string;
+  number: string;
+  createdAt: string;
+  city: string;
+  categoryId: string;
+  buyerName: string;
+  buyerPhone: string;
+  summary: LText;
+  budget: number;
+  status: RfqStatus;
+  suspicious: boolean;
+  suspiciousReason?: LText;
+  sentToCompanyIds: string[];
+  claimedByCompanyId?: string;
+  buyerSurveyAnswer?: LText;
+}
+
+export interface LeadCategoryRule {
+  categoryId: string;
+  mode: 'auction' | 'queue' | 'broadcast';
+  maxRecipients: number;
+  leadPrice: number;
+}
+
+export interface LeadDispute {
+  id: string;
+  rfqId: string;
+  rfqNumber: string;
+  companyId: string;
+  companyName: string;
+  leadPrice: number;
+  companyReason: LText;
+  buyerSurvey: LText;
+  slaHoursLeft: number;
+  status: 'open' | 'refunded' | 'rejected';
+}
+
+// Section 2.4: Finance & Tariffs
+export type FinanceOpType =
+  | 'tariff'
+  | 'promo'
+  | 'lead'
+  | 'bank_transfer'
+  | 'bonus'
+  | 'refund_balance'
+  | 'refund_card';
+
+export interface FinanceOperation {
+  id: string;
+  date: string;
+  companyId: string;
+  companyName: string;
+  type: FinanceOpType;
+  amount: number;
+  status: 'completed' | 'pending_admin' | 'rejected';
+  comment: string;
+  author: string;
+  approvedBy?: string;
+}
+
+export interface InvoiceDoc {
+  id: string;
+  number: string;
+  kind: 'invoice' | 'act';
+  companyId: string;
+  companyName: string;
+  inn: string;
+  requisites: string;
+  period: string;
+  amount: number;
+  status: 'sent' | 'paid' | 'draft';
+  emailedAt?: string;
+}
+
+export interface AggregatorReconRow {
+  id: string;
+  date: string;
+  externalId: string;
+  companyName: string;
+  crmAmount: number;
+  aggregatorAmount: number;
+  status: 'matched' | 'mismatch' | 'resolved';
+  note?: string;
+}
+
+export interface TariffDef {
+  id: TariffPlanId;
+  name: { ru: string; ky: string };
+  monthlyPrice: number;
+  listingLimit: number;
+  includedLeads: number;
+  active: boolean;
+}
+
+export interface PromoCodeDef {
+  id: string;
+  code: string;
+  discountPct: number;
+  maxUses: number;
+  usedCount: number;
+  expiresAt: string;
+  active: boolean;
+}
+
+// Section 2.5: Support & Complaints
+export interface SupportMessage {
   id: string;
   sender: string;
-  initials: string;
-  text: LText;
+  isStaff: boolean;
   time: string;
-  isMine: boolean;
+  channel: 'form' | 'email' | 'telegram' | 'live_chat';
+  text: string;
 }
 
-export interface ChatThread {
-  id: string;
-  name: LText;
-  role: LText;
-  initials: string;
-  online: boolean;
-  unread: number;
-  lastTime: string;
-  messages: ChatMessage[];
-}
-
-export interface ChannelItem {
-  id: string;
-  name: LText;
-  subscribers: number;
-  description: LText;
-  posts: { id: string; author: string; time: string; title: LText; body: LText }[];
-}
-
-export interface CollabRoom {
-  id: string;
-  name: LText;
-  partner: LText;
-  membersCount: number;
-  status: LText;
-  messages: ChatMessage[];
-}
-
-export interface CallRecord {
-  id: string;
-  contact: string;
-  direction: 'incoming' | 'outgoing' | 'missed';
-  duration: string;
-  time: string;
-  note: LText;
-}
-
-export interface OpenLineThread {
-  id: string;
-  client: string;
-  channel: 'WhatsApp' | 'Telegram' | 'Instagram' | 'Web-чат';
-  status: 'new' | 'active' | 'closed';
-  waitTime: string;
-  messages: ChatMessage[];
-}
-
-export interface NotificationItem {
-  id: string;
-  module: LText;
-  title: LText;
-  time: string;
-  read: boolean;
-}
-
-// 2. Calendar
-export interface CalendarEvent {
-  id: string;
-  day: number; // 1..30 in Nov 2026
-  time: string;
-  title: LText;
-  organizer: string;
-  scope: 'personal' | 'company';
-  category: 'meeting' | 'call' | 'deadline' | 'other';
-  location: LText;
-}
-
-export interface OpenSlotDay {
-  id: string;
-  weekday: LText;
-  slots: { time: string; enabled: boolean }[];
-}
-
-export interface MeetingRoom {
-  id: string;
-  name: LText;
-  capacity: number;
-  floor: LText;
-  bookings: { id: string; time: string; title: LText; owner: string; day: string }[];
-}
-
-// 3. Tasks
-export type TaskStage = 'new' | 'in_progress' | 'review' | 'done';
-export type TaskPriority = 'high' | 'medium' | 'low';
-
-export interface TaskItem {
-  id: string;
-  title: LText;
-  assignee: string;
-  creator: string;
-  project: LText;
-  deadline: string;
-  overdue?: boolean;
-  priority: TaskPriority;
-  stage: TaskStage;
-  storyPoints: number;
-  inSprint: boolean;
-}
-
-export interface ProjectItem {
-  id: string;
-  name: LText;
-  lead: string;
-  membersCount: number;
-  openTasks: number;
-  completedTasks: number;
-  deadline: string;
-  status: LText;
-}
-
-export interface TaskFlow {
-  id: string;
-  name: LText;
-  owner: string;
-  queueCount: number;
-  efficiency: number;
-  avgTime: LText;
-  active: boolean;
-}
-
-// 4. CRM
-export type DealStage = 'new' | 'prep' | 'invoice' | 'progress' | 'won';
-
-export interface DealItem {
-  id: string;
-  title: LText;
-  client: string;
-  company: string;
-  amount: number;
-  stage: DealStage;
-  responsible: string;
-  date: string;
-}
-
-export type LeadStatus = 'new' | 'in_work' | 'qualified' | 'converted';
-
-export interface LeadItem {
-  id: string;
-  title: LText;
-  name: string;
-  phone: string;
-  source: LText;
-  amount: number;
-  status: LeadStatus;
-  responsible: string;
-}
-
-export interface ContactItem {
-  id: string;
-  name: string;
-  position: LText;
-  company: string;
-  phone: string;
-  email: string;
-  dealsCount: number;
-}
-
-export interface CompanyItem {
-  id: string;
-  name: string;
-  industry: LText;
-  city: LText;
-  phone: string;
-  revenue: number;
-  responsible: string;
-}
-
-export interface ProductItem {
-  id: string;
-  sku: string;
-  name: LText;
-  category: LText;
-  price: number;
-  unit: LText;
-  stock: number;
-}
-
-export interface InvoiceItem {
+export interface SupportTicket {
   id: string;
   number: string;
-  title: LText;
-  client: string;
-  amount: number;
-  status: 'paid' | 'pending' | 'overdue';
-  date: string;
-}
-
-export interface SmartProcessItem {
-  id: string;
-  processId: 'contracts' | 'procurement' | 'service';
-  title: LText;
-  stage: LText;
-  initiator: string;
-  amount: number;
-  date: string;
-}
-
-// 5. Booking
-export interface BookingRecord {
-  id: string;
-  client: string;
-  phone: string;
-  service: LText;
-  resourceId: string;
-  resourceName: string;
-  time: string;
-  date: string;
-  status: 'confirmed' | 'waiting' | 'completed';
-}
-
-export interface BookingResource {
-  id: string;
-  name: string;
-  specialty: LText;
-  workHours: string;
-  active: boolean;
-}
-
-export interface BookingService {
-  id: string;
-  name: LText;
-  category: LText;
-  durationMin: number;
-  price: number;
-}
-
-export interface WaitlistEntry {
-  id: string;
-  client: string;
-  phone: string;
-  service: LText;
-  preferredTime: string;
-  note: LText;
-}
-
-// 6. Warehouse
-export type WarehouseDocType = 'receipt' | 'shipment' | 'transfer' | 'writeoff';
-
-export interface WarehouseDoc {
-  id: string;
-  number: string;
-  type: WarehouseDocType;
-  warehouseFrom?: LText;
-  warehouseTo: LText;
-  itemsCount: number;
-  totalAmount: number;
-  status: 'conducted' | 'draft';
-  date: string;
-  responsible: string;
-}
-
-export interface WarehouseLocation {
-  id: string;
-  name: LText;
-  address: LText;
-  manager: string;
-  skuCount: number;
-  totalValue: number;
-}
-
-export interface StockBalanceItem {
-  id: string;
-  sku: string;
-  productName: LText;
-  warehouse: LText;
-  available: number;
-  reserved: number;
-  minLimit: number;
-  unit: LText;
-}
-
-// 7. Marketing
-export interface CampaignItem {
-  id: string;
-  name: LText;
-  channel: 'Email' | 'WhatsApp' | 'SMS' | 'Telegram';
-  segment: LText;
-  sentCount: number;
-  openRate: number;
-  clickRate: number;
-  status: 'sent' | 'scheduled' | 'draft';
-  date: string;
-}
-
-export interface AudienceSegment {
-  id: string;
-  name: LText;
-  criteria: LText;
-  count: number;
-  updatedAt: string;
-}
-
-export interface AdChannelStat {
-  id: string;
-  name: string;
-  budget: number;
-  leads: number;
-  cpl: number;
-  roi: number;
-  active: boolean;
-}
-
-export interface MarketingTemplate {
-  id: string;
-  name: LText;
-  channel: string;
+  channel: 'form' | 'email' | 'telegram' | 'live_chat';
+  status: 'new' | 'in_work' | 'resolved';
+  createdAt: string;
+  overdue: boolean;
+  slaBadge: string;
+  userId: string;
+  userName: string;
+  linkedEntityType?: 'listing' | 'rfq' | 'account';
+  linkedEntityId?: string;
+  linkedEntityLabel?: string;
   subject: LText;
-  previewText: LText;
+  messages: SupportMessage[];
 }
 
-// 8. Automation
-export interface RobotRule {
+export interface ReplyTemplate {
   id: string;
-  stage: DealStage;
-  title: LText;
-  actionDesc: LText;
+  title: { ru: string; ky: string };
+  ruText: string;
+  kyText: string;
+}
+
+// Section 2.7: Account Manager
+export interface AmTask {
+  id: string;
+  companyId: string;
+  companyName: string;
+  type: 'call' | 'meeting' | 'renewal';
+  dueDate: string;
+  note: string;
+  done: boolean;
+  autoGenerated?: boolean;
+}
+
+// Section 2.8: Site Content
+export interface HomepageBlockRule {
+  id: string;
+  key: 'popular_cats' | 'new_arrivals' | 'best_deals' | 'top_makers' | 'promos';
+  title: { ru: string; ky: string };
   enabled: boolean;
+  maxItems: number;
+  sortRule: string;
+  categoryIds: string[];
 }
 
-export interface WorkflowItem {
+export interface HelpArticle {
   id: string;
-  name: LText;
-  entity: LText;
-  description: LText;
-  runsCount: number;
-  lastRun: string;
-}
-
-export interface TriggerRule {
-  id: string;
-  event: LText;
-  targetStage: LText;
-  enabled: boolean;
-}
-
-export interface AutomationLog {
-  id: string;
-  time: string;
-  source: LText;
-  entity: LText;
-  result: LText;
-}
-
-export interface IntegrationItem {
-  id: string;
-  name: string;
-  category: LText;
-  description: LText;
-  connected: boolean;
-}
-
-// 9. Employees
-export interface EmployeeItem {
-  id: string;
-  name: string;
-  initials: string;
-  role: LText;
-  departmentId: string;
-  department: LText;
-  email: string;
-  phone: string;
-  status: 'online' | 'vacation' | 'offline';
-  hoursWeek: number;
-}
-
-export interface OrgDepartment {
-  id: string;
-  name: LText;
-  head: string;
-  parentId?: string;
-}
-
-export interface AbsenceRecord {
-  id: string;
-  employee: string;
-  type: 'vacation' | 'sick' | 'trip';
-  from: string;
-  to: string;
-  comment: LText;
-}
-
-export interface KnowledgeArticle {
-  id: string;
-  title: LText;
-  category: LText;
-  author: string;
+  audience: 'buyer' | 'seller' | 'seo';
+  title: { ru: string; ky: string };
+  body: { ru: string; ky: string };
+  published: boolean;
   updatedAt: string;
-  content: LText;
+}
+
+export interface AdBanner {
+  id: string;
+  title: LText;
+  slot: 'home_top' | 'catalog_mid' | 'listing_side';
+  targetUrl: string;
+  startDate: string;
+  endDate: string;
+  clicks: number;
+  impressions: number;
+  isAdMarked: boolean;
+  active: boolean;
+}
+
+// Section 3: Integrations
+export interface PlatformIntegration {
+  id: string;
+  name: string;
+  purpose: { ru: string; ky: string };
+  stageTag: StageTag;
+  connected: boolean;
+  lastSync: string;
+  statusNote: { ru: string; ky: string };
 }
 
 export interface ToastMessage {
