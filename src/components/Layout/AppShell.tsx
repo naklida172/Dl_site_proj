@@ -136,7 +136,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       case 'kitchen':
         return kitchenTickets.filter((k) => k.status !== 'served').length;
       case 'delivery':
-        return deliveryOrders.filter((d) => d.status !== 'delivered').length;
+        return deliveryOrders.filter((d) => d.status !== 'delivered' && d.status !== 'cancelled').length;
       case 'comms':
         return (
           shiftChats.reduce((s, c) => s + c.unread, 0) +

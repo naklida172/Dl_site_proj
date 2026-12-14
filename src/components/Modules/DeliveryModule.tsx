@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowRight, MapPin, Phone, Plus } from 'lucide-react';
+import { ArrowRight, MapPin, Phone, Plus, XCircle } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
-import { DeliveryStatus } from '../../types';
+import { DeliveryOrder, DeliveryStatus } from '../../types';
 import { Modal } from '../Layout/Modal';
 
 export const DeliveryModule: React.FC = () => {
@@ -16,6 +16,7 @@ export const DeliveryModule: React.FC = () => {
     deliveryZones,
     addDeliveryOrder,
     advanceDeliveryOrder,
+    cancelDeliveryOrder,
     assignCourier,
     toggleCourierAvail,
     toggleDeliveryZone,
@@ -31,6 +32,8 @@ export const DeliveryModule: React.FC = () => {
   const [cZoneId, setCZoneId] = useState(deliveryZones[0]?.id ?? '');
   const [cItems, setCItems] = useState('');
   const [cAmount, setCAmount] = useState('1500');
+  const [cancelDlvTarget, setCancelDlvTarget] = useState<DeliveryOrder | null>(null);
+  const [cancelDlvReason, setCancelDlvReason] = useState('Клиент отменил заказ');
 
   const q = searchQuery.trim().toLowerCase();
 
@@ -71,7 +74,7 @@ export const DeliveryModule: React.FC = () => {
       <div>
         <div className="toolbar-row">
           <div className="seg-control">
-            {(['all', 'accepted', 'cooking', 'on_way', 'delivered'] as const).map((st) => (
+            {(['all', 'accepted', 'cooking', 'on_way', 'delivered', 'cancelled'] as const).map((st) => (
               <button
                 key={st}
                 type="button"
@@ -93,7 +96,7 @@ export const DeliveryModule: React.FC = () => {
             <div key={d.id} className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <strong>{d.number} · {d.eta}</strong>
-                <span className={`pill ${d.status === 'delivered' ? 'pill-dark' : 'pill-mid'}`}>
+                <span className={`pill ${d.status === 'delivered' || d.status === 'cancelled' ? 'pill-dark' : 'pill-mid'}`}>
                   {tx(UI.deliveryStatus[d.status], lang)}
                 </span>
               </div>
@@ -110,6 +113,11 @@ export const DeliveryModule: React.FC = () => {
 
               <div style={{ padding: 8, borderRadius: 6, background: 'var(--bg-surface-soft)', border: '1px solid var(--border)', fontSize: 12 }}>
                 {tx(d.itemsSummary, lang)}
+                {d.status === 'cancelled' && d.cancelReason && (
+                  <div style={{ marginTop: 4, color: 'var(--ink-secondary)', fontStyle: 'italic' }}>
+                    {lang === 'ru' ? 'Причина отмены:' : 'Себеби:'} {d.cancelReason}
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -121,6 +129,7 @@ export const DeliveryModule: React.FC = () => {
                 <select
                   className="select"
                   style={{ height: 34, minHeight: 34, fontSize: 13, flex: 1 }}
+                  disabled={d.status === 'delivered' || d.status === 'cancelled'}
                   value={d.courierId ?? ''}
                   onChange={(e) => assignCourier(d.id, e.target.value)}
                 >
@@ -129,11 +138,24 @@ export const DeliveryModule: React.FC = () => {
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-                {d.status !== 'delivered' && (
-                  <button type="button" className="btn btn-sm btn-primary" onClick={() => advanceDeliveryOrder(d.id)}>
-                    <ArrowRight size={13} />
-                    {lang === 'ru' ? 'Далее' : 'Кийинки'}
-                  </button>
+                {d.status !== 'delivered' && d.status !== 'cancelled' && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      title={lang === 'ru' ? 'Отменить заказ доставки' : 'Жокко чыгаруу'}
+                      onClick={() => {
+                        setCancelDlvTarget(d);
+                        setCancelDlvReason('Клиент отменил заказ');
+                      }}
+                    >
+                      <XCircle size={13} />
+                    </button>
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => advanceDeliveryOrder(d.id)}>
+                      <ArrowRight size={13} />
+                      {lang === 'ru' ? 'Далее' : 'Кийинки'}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -185,6 +207,57 @@ export const DeliveryModule: React.FC = () => {
               <input className="input" value={cItems} onChange={(e) => setCItems(e.target.value)} />
             </div>
           </form>
+        </Modal>
+
+        <Modal
+          open={Boolean(cancelDlvTarget)}
+          onClose={() => setCancelDlvTarget(null)}
+          title={
+            cancelDlvTarget
+              ? `${lang === 'ru' ? 'Отмена доставки' : 'Жеткирүүнү жокко чыгаруу'} · ${cancelDlvTarget.number}`
+              : ''
+          }
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => setCancelDlvTarget(null)}>
+                {tx(UI.common.cancel, lang)}
+              </button>
+              <button type="submit" form="dlv-cancel-form" className="btn btn-primary">
+                <XCircle size={14} />
+                {lang === 'ru' ? 'Подтвердить отмену' : 'Жокко чыгаруу'}
+              </button>
+            </>
+          }
+        >
+          {cancelDlvTarget && (
+            <form
+              id="dlv-cancel-form"
+              className="form-grid"
+              onSubmit={(e) => {
+                e.preventDefault();
+                cancelDeliveryOrder(cancelDlvTarget.id, cancelDlvReason);
+                notify(
+                  lang === 'ru'
+                    ? `Заказ доставки ${cancelDlvTarget.number} отменён`
+                    : `${cancelDlvTarget.number} жокко чыгарылды`
+                );
+                setCancelDlvTarget(null);
+              }}
+            >
+              <div style={{ fontSize: 13 }}>
+                <strong>{cancelDlvTarget.clientName}</strong> · {cancelDlvTarget.address} ({formatSom(cancelDlvTarget.amount + cancelDlvTarget.deliveryFee)})
+              </div>
+              <div className="field">
+                <label>{lang === 'ru' ? 'Причина отмены' : 'Жокко чыгаруу себеби'}</label>
+                <input
+                  className="input"
+                  required
+                  value={cancelDlvReason}
+                  onChange={(e) => setCancelDlvReason(e.target.value)}
+                />
+              </div>
+            </form>
+          )}
         </Modal>
       </div>
     );

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CalendarPlus, Check, List, Map as MapIcon, Phone, Plus, Receipt, Users } from 'lucide-react';
+import { CalendarPlus, Check, List, Map as MapIcon, Phone, Plus, Receipt, Users, XCircle } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
@@ -16,6 +16,7 @@ export const FloorModule: React.FC = () => {
     reservations,
     currentStaff,
     openTableOrder,
+    cancelOrder,
     addReservation,
     seatReservation,
     notify,
@@ -27,6 +28,9 @@ export const FloorModule: React.FC = () => {
   const [userViewOverride, setUserViewOverride] = useState<'list' | 'map' | null>(null);
   const [inspectorSheetOpen, setInspectorSheetOpen] = useState(false);
   const [resModalOpen, setResModalOpen] = useState(false);
+  const [cancelOrderModalOpen, setCancelOrderModalOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('Гость передумал');
+  const [cancelNote, setCancelNote] = useState('');
 
   const [rName, setRName] = useState('');
   const [rPhone, setRPhone] = useState('+996 555 ');
@@ -429,6 +433,22 @@ export const FloorModule: React.FC = () => {
           : 'Буйрутма ачуу'}
       </button>
 
+      {selectedOrder && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setInspectorSheetOpen(false);
+            setCancelReason('Гость передумал');
+            setCancelNote('');
+            setCancelOrderModalOpen(true);
+          }}
+        >
+          <XCircle size={14} />
+          {lang === 'ru' ? 'Отменить заказ' : 'Буйрутманы жокко чыгаруу'}
+        </button>
+      )}
+
       {!selectedOrder && (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: currentStaff.permissions.canUseHouseComp ? '1fr 1fr' : '1fr', gap: 6 }}>
@@ -709,6 +729,64 @@ export const FloorModule: React.FC = () => {
             </div>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={cancelOrderModalOpen && Boolean(selectedOrder)}
+        onClose={() => setCancelOrderModalOpen(false)}
+        title={
+          selectedOrder
+            ? `${lang === 'ru' ? 'Отмена заказа' : 'Буйрутманы жокко чыгаруу'} · ${selectedOrder.orderNumber}`
+            : ''
+        }
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setCancelOrderModalOpen(false)}>
+              {tx(UI.common.cancel, lang)}
+            </button>
+            <button type="submit" form="floor-cancel-order-form" className="btn btn-primary">
+              <XCircle size={14} />
+              {lang === 'ru' ? 'Отменить и освободить стол' : 'Жокко чыгаруу'}
+            </button>
+          </>
+        }
+      >
+        {selectedOrder && (
+          <form
+            id="floor-cancel-order-form"
+            className="form-grid"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fullReason = cancelNote.trim() ? `${cancelReason}: ${cancelNote.trim()}` : cancelReason;
+              cancelOrder(selectedOrder.id, fullReason);
+              setCancelOrderModalOpen(false);
+              notify(
+                lang === 'ru'
+                  ? `Заказ ${selectedOrder.orderNumber} отменён, стол ${selectedTable?.number ?? ''} свободен`
+                  : `${selectedOrder.orderNumber} жокко чыгарылды`
+              );
+            }}
+          >
+            <div className="field">
+              <label>{lang === 'ru' ? 'Причина отмены' : 'Себеби'}</label>
+              <select className="select" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}>
+                <option value="Гость передумал">{lang === 'ru' ? 'Гость передумал' : 'Конок оюнан кайтты'}</option>
+                <option value="Ошибка официанта">{lang === 'ru' ? 'Ошибка официанта' : 'Официанттын катасы'}</option>
+                <option value="Долгое ожидание">{lang === 'ru' ? 'Долгое ожидание' : 'Узак күтүү'}</option>
+                <option value="Другая причина">{lang === 'ru' ? 'Другая причина' : 'Башка себеп'}</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>{tx(UI.common.comment, lang)}</label>
+              <input
+                className="input"
+                value={cancelNote}
+                onChange={(e) => setCancelNote(e.target.value)}
+                placeholder={lang === 'ru' ? 'Комментарий (опционально)...' : 'Түшүндүрмө...'}
+              />
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

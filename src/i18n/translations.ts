@@ -229,6 +229,7 @@ export const UI = {
     cooking: { ru: 'Готовится', ky: 'Даярдалууда' },
     on_way: { ru: 'В пути', ky: 'Жолдо' },
     delivered: { ru: 'Доставлен', ky: 'Жеткирилди' },
+    cancelled: { ru: 'Отменён', ky: 'Жокко чыгарылды' },
   },
   docTypes: {
     receipt: { ru: 'Приход', ky: 'Кирим' },

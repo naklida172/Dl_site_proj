@@ -242,7 +242,7 @@ export interface PrintStation {
 }
 
 // 5. Delivery
-export type DeliveryStatus = 'accepted' | 'cooking' | 'on_way' | 'delivered';
+export type DeliveryStatus = 'accepted' | 'cooking' | 'on_way' | 'delivered' | 'cancelled';
 
 export interface DeliveryOrder {
   id: string;
@@ -260,6 +260,7 @@ export interface DeliveryOrder {
   paymentType: 'cash' | 'card' | 'online';
   status: DeliveryStatus;
   eta: string;
+  cancelReason?: string;
 }
 
 export interface Courier {

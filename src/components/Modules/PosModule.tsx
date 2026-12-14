@@ -18,6 +18,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  XCircle,
 } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { STATION_NAMES, UI, formatSom, tx } from '../../i18n/translations';
@@ -28,6 +29,7 @@ import {
   ForeignCurrency,
   LText,
   MenuDish,
+  OrderTicket,
   PaymentMethod,
   PaymentSplit,
 } from '../../types';
@@ -72,6 +74,7 @@ export const PosModule: React.FC = () => {
     requestPrecheck,
     sendOrderToKitchen,
     payAndCloseOrder,
+    cancelOrder,
     voidClosedCheck,
     createFastOrder,
     notify,
@@ -109,6 +112,12 @@ export const PosModule: React.FC = () => {
   // Dual-Copy Receipt Modal (Original + Copy)
   const [receiptCheck, setReceiptCheck] = useState<ClosedCheck | null>(null);
 
+  // Cancel Active Order Modal
+  const [cancelTargetOrder, setCancelTargetOrder] = useState<OrderTicket | null>(null);
+  const [cancelPreset, setCancelPreset] = useState('Гость передумал');
+  const [cancelCustomReason, setCancelCustomReason] = useState('');
+  const [cancelWriteOffSent, setCancelWriteOffSent] = useState(false);
+
   const q = searchQuery.trim().toLowerCase();
   const activeOrder = orders.find((o) => o.id === selectedOrderId) ?? orders[0];
 
@@ -121,6 +130,119 @@ export const PosModule: React.FC = () => {
     const rule = discounts.find((d) => d.id === ord.discountId);
     const delta = rule ? Math.round((subtotal * rule.percent) / 100) * (rule.kind === 'discount' ? 1 : -1) : 0;
     return { subtotal, discountAmt: delta, total: Math.max(0, subtotal - delta) };
+  };
+
+  const openCancelOrderModal = (ord: OrderTicket) => {
+    setCancelTargetOrder(ord);
+    setCancelPreset('Гость передумал');
+    setCancelCustomReason('');
+    setCancelWriteOffSent(false);
+  };
+
+  const handleConfirmCancelOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelTargetOrder) return;
+    const reason = cancelCustomReason.trim()
+      ? `${cancelPreset}: ${cancelCustomReason.trim()}`
+      : cancelPreset;
+    const ordNum = cancelTargetOrder.orderNumber;
+    const tblNum = cancelTargetOrder.tableNumber;
+    cancelOrder(cancelTargetOrder.id, reason, { writeOffSentItems: cancelWriteOffSent });
+    setCancelTargetOrder(null);
+    notify(
+      lang === 'ru'
+        ? `Заказ ${ordNum}${tblNum ? ` (Стол ${tblNum} освобождён)` : ''} отменён`
+        : `${ordNum} буйрутмасы жокко чыгарылды`
+    );
+  };
+
+  const renderCancelOrderModal = () => {
+    const sentCount = cancelTargetOrder ? cancelTargetOrder.items.filter((i) => i.sentToKitchen).length : 0;
+    const targetTotals = cancelTargetOrder ? calcOrderTotals(cancelTargetOrder) : { subtotal: 0, discountAmt: 0, total: 0 };
+    return (
+      <Modal
+        open={Boolean(cancelTargetOrder)}
+        onClose={() => setCancelTargetOrder(null)}
+        title={
+          cancelTargetOrder
+            ? `${lang === 'ru' ? 'Отмена заказа' : 'Буйрутманы жокко чыгаруу'} · ${cancelTargetOrder.orderNumber}`
+            : ''
+        }
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setCancelTargetOrder(null)}>
+              {tx(UI.common.cancel, lang)}
+            </button>
+            <button type="submit" form="pos-cancel-order-form" className="btn btn-primary">
+              <XCircle size={14} />
+              {lang === 'ru' ? 'Подтвердить отмену' : 'Жокко чыгаруу'}
+            </button>
+          </>
+        }
+      >
+        {cancelTargetOrder && (
+          <form id="pos-cancel-order-form" className="form-grid" onSubmit={handleConfirmCancelOrder}>
+            <div style={{ padding: 10, borderRadius: 8, background: 'var(--bg-well)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div>
+                <div style={{ fontWeight: 700 }}>
+                  {cancelTargetOrder.tableNumber
+                    ? `${tx(UI.common.table, lang)} ${cancelTargetOrder.tableNumber} · ${cancelTargetOrder.orderNumber}`
+                    : `${lang === 'ru' ? 'Быстрый чек' : 'Тез чек'} · ${cancelTargetOrder.orderNumber}`}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                  {cancelTargetOrder.items.reduce((a, b) => a + b.qty, 0)} {lang === 'ru' ? 'поз.' : 'тамак'} · {cancelTargetOrder.waiter}
+                </div>
+              </div>
+              <strong style={{ fontSize: 16 }}>{formatSom(targetTotals.total)}</strong>
+            </div>
+
+            {sentCount > 0 && (
+              <div style={{ padding: 10, borderRadius: 8, background: 'var(--bg-surface-soft)', border: '1px solid var(--border-strong)', fontSize: 12 }}>
+                <div style={{ fontWeight: 600, marginBottom: 6 }}>
+                  {lang === 'ru'
+                    ? `Внимание: ${sentCount} поз. уже отправлены на кухню — активные тикеты будут сняты с KDS.`
+                    : `Көңүл буруңуз: ${sentCount} тамак ашканага жөнөтүлгөн — KDS тикеттери алынат.`}
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={cancelWriteOffSent}
+                    onChange={(e) => setCancelWriteOffSent(e.target.checked)}
+                  />
+                  <span>
+                    {lang === 'ru'
+                      ? 'Списать продукты по ТТК за отправленные на кухню блюда'
+                      : 'Ашканага жөнөтүлгөн тамактардын азыктарын эсептен чыгаруу'}
+                  </span>
+                </label>
+              </div>
+            )}
+
+            <div className="field">
+              <label>{lang === 'ru' ? 'Причина отмены' : 'Жокко чыгаруу себеби'}</label>
+              <select className="select" value={cancelPreset} onChange={(e) => setCancelPreset(e.target.value)}>
+                <option value="Гость передумал">{lang === 'ru' ? 'Гость передумал' : 'Конок оюнан кайтты'}</option>
+                <option value="Ошибка официанта">{lang === 'ru' ? 'Ошибка официанта' : 'Официанттын катасы'}</option>
+                <option value="Долгое ожидание">{lang === 'ru' ? 'Долгое ожидание' : 'Узак күтүү'}</option>
+                <option value="Блюдо в стоп-листе">{lang === 'ru' ? 'Блюдо в стоп-листе' : 'Тамак стоп-листте'}</option>
+                <option value="Тестовый заказ">{lang === 'ru' ? 'Тестовый заказ' : 'Тесттик буйрутма'}</option>
+                <option value="Другая причина">{lang === 'ru' ? 'Другая причина' : 'Башка себеп'}</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label>{tx(UI.common.comment, lang)} ({lang === 'ru' ? 'опционально' : 'ыктыярдуу'})</label>
+              <input
+                className="input"
+                value={cancelCustomReason}
+                onChange={(e) => setCancelCustomReason(e.target.value)}
+                placeholder={lang === 'ru' ? 'Уточнение причины для журнала...' : 'Түшүндүрмө...'}
+              />
+            </div>
+          </form>
+        )}
+      </Modal>
+    );
   };
 
   // Shared Dual-Copy Receipt Preview Modal
@@ -294,17 +416,28 @@ export const PosModule: React.FC = () => {
                   </div>
                   <div className="mobile-record-foot">
                     <strong style={{ fontSize: 15 }}>{o.isHouseComp ? '0 сом (Дом)' : formatSom(total)}</strong>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={() => {
-                        setSelectedOrderId(o.id);
-                        setActiveTab('terminal');
-                        setMobilePane('ticket');
-                      }}
-                    >
-                      {lang === 'ru' ? 'Открыть' : 'Ачуу'}
-                    </button>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ color: '#b42318', borderColor: '#fecdca' }}
+                        onClick={() => openCancelOrderModal(o)}
+                      >
+                        <XCircle size={13} />
+                        {lang === 'ru' ? 'Отменить заказ' : 'Жокко чыгаруу'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                          setSelectedOrderId(o.id);
+                          setActiveTab('terminal');
+                          setMobilePane('ticket');
+                        }}
+                      >
+                        {lang === 'ru' ? 'Открыть' : 'Ачуу'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -367,16 +500,28 @@ export const PosModule: React.FC = () => {
                         </span>
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => {
-                            setSelectedOrderId(o.id);
-                            setActiveTab('terminal');
-                          }}
-                        >
-                          {lang === 'ru' ? 'Открыть' : 'Ачуу'}
-                        </button>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setSelectedOrderId(o.id);
+                              setActiveTab('terminal');
+                            }}
+                          >
+                            {lang === 'ru' ? 'Открыть' : 'Ачуу'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ color: '#b42318', borderColor: '#fecdca' }}
+                            title={lang === 'ru' ? 'Отменить заказ' : 'Буйрутманы жокко чыгаруу'}
+                            onClick={() => openCancelOrderModal(o)}
+                          >
+                            <XCircle size={13} />
+                            {lang === 'ru' ? 'Отменить заказ' : 'Жокко чыгаруу'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -385,6 +530,7 @@ export const PosModule: React.FC = () => {
             </table>
           </div>
         )}
+        {renderCancelOrderModal()}
       </div>
     );
   }
@@ -778,6 +924,15 @@ export const PosModule: React.FC = () => {
             >
               <Split size={13} />
             </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-icon"
+              style={{ color: '#b42318', borderColor: '#fecdca' }}
+              title={lang === 'ru' ? 'Отменить заказ' : 'Буйрутманы жокко чыгаруу'}
+              onClick={() => openCancelOrderModal(activeOrder)}
+            >
+              <XCircle size={13} />
+            </button>
           </div>
         </div>
 
@@ -1024,6 +1179,15 @@ export const PosModule: React.FC = () => {
               ? `Оплата · ${formatSom(total)}`
               : `Төлөө · ${formatSom(total)}`}
           </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ color: '#b42318', borderColor: '#fecdca', background: '#fef3f2' }}
+            onClick={() => openCancelOrderModal(activeOrder)}
+          >
+            <XCircle size={14} />
+            {lang === 'ru' ? 'Отменить заказ' : 'Буйрутманы жокко чыгаруу'}
+          </button>
         </div>
       </div>
     );
@@ -1110,6 +1274,17 @@ export const PosModule: React.FC = () => {
             <Plus size={13} />
             {tx(UI.common.quickOrder, lang)}
           </button>
+          {activeOrder && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ color: '#b42318', borderColor: '#fecdca', background: '#fef3f2' }}
+              onClick={() => openCancelOrderModal(activeOrder)}
+            >
+              <XCircle size={13} />
+              {lang === 'ru' ? 'Отменить заказ' : 'Жокко чыгаруу'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -1164,6 +1339,15 @@ export const PosModule: React.FC = () => {
                       onClick={() => setSplitOpen(true)}
                     >
                       <Split size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-icon"
+                      style={{ color: '#b42318', borderColor: '#fecdca', background: '#fef3f2' }}
+                      title={lang === 'ru' ? 'Отменить заказ' : 'Буйрутманы жокко чыгаруу'}
+                      onClick={() => openCancelOrderModal(activeOrder)}
+                    >
+                      <XCircle size={13} />
                     </button>
                   </div>
                 </div>
@@ -1535,6 +1719,7 @@ export const PosModule: React.FC = () => {
       </Modal>
 
       {renderReceiptModal()}
+      {renderCancelOrderModal()}
     </div>
   );
 };

@@ -174,6 +174,7 @@ interface RestaurantContextType {
     payments: PaymentSplit[],
     opts?: { isHouseComp?: boolean; compReason?: string }
   ) => ClosedCheck | null;
+  cancelOrder: (orderId: string, reason: string, opts?: { writeOffSentItems?: boolean }) => void;
   voidClosedCheck: (checkId: string) => void;
 
   // Kitchen & Stop-list
@@ -206,6 +207,7 @@ interface RestaurantContextType {
   deliveryZones: DeliveryZone[];
   addDeliveryOrder: (d: Omit<DeliveryOrder, 'id' | 'number' | 'status'>) => void;
   advanceDeliveryOrder: (id: string) => void;
+  cancelDeliveryOrder: (id: string, reason: string) => void;
   assignCourier: (orderId: string, courierId: string) => void;
   toggleCourierAvail: (courierId: string) => void;
   toggleDeliveryZone: (zoneId: string) => void;
@@ -889,6 +891,126 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return newCheck;
   };
 
+  const cancelOrder = (orderId: string, reason: string, opts?: { writeOffSentItems?: boolean }) => {
+    const order = orders.find((o) => o.id === orderId);
+    if (!order) return;
+
+    const cleanReason = reason.trim() || (lang === 'ru' ? 'Отмена заказа' : 'Буйрутма жокко чыгарылды');
+    const cancelTime = nowHHMM();
+
+    // 1. Remove active order & update selection
+    const remainingOrders = orders.filter((o) => o.id !== orderId);
+    setOrders(remainingOrders);
+    if (selectedOrderId === orderId) {
+      setSelectedOrderId(remainingOrders[0]?.id ?? '');
+    }
+
+    // 2. Free the table if dine-in
+    if (order.tableId) {
+      setTables((prev) =>
+        prev.map((t) =>
+          t.id === order.tableId
+            ? { ...t, status: 'free', waiter: undefined, guestCount: undefined, openedAt: undefined, activeOrderId: undefined }
+            : t
+        )
+      );
+    }
+
+    // 3. Remove active (unserved) kitchen tickets for this order
+    setKitchenTickets((prev) =>
+      prev.filter((kt) => !(kt.orderNumber === order.orderNumber && kt.status !== 'served'))
+    );
+
+    // 4. Restore remainingLimit on limited dishes (for items not written off)
+    const restoreItems = opts?.writeOffSentItems
+      ? order.items.filter((it) => !it.sentToKitchen)
+      : order.items;
+    if (restoreItems.length > 0) {
+      const restoreMap = new Map<string, number>();
+      restoreItems.forEach((it) => {
+        restoreMap.set(it.dishId, (restoreMap.get(it.dishId) ?? 0) + it.qty);
+      });
+      setDishes((prev) =>
+        prev.map((d) => {
+          const addBack = restoreMap.get(d.id);
+          if (!addBack || d.remainingLimit === undefined) return d;
+          const nextLim = d.remainingLimit + addBack;
+          return {
+            ...d,
+            remainingLimit: nextLim,
+            stopListed: d.remainingLimit === 0 && nextLim > 0 ? false : d.stopListed,
+          };
+        })
+      );
+    }
+
+    // 5. Optional TechCard write-off for items already sent to kitchen
+    if (opts?.writeOffSentItems) {
+      const sentItems = order.items.filter((it) => it.sentToKitchen);
+      const usageMap = new Map<string, number>();
+      sentItems.forEach((it) => {
+        const tc = techCards.find((t) => t.dishId === it.dishId);
+        if (!tc) return;
+        tc.ingredients.forEach((ing) => {
+          usageMap.set(ing.ingredientId, (usageMap.get(ing.ingredientId) ?? 0) + ing.grossQty * it.qty);
+        });
+      });
+
+      if (usageMap.size > 0) {
+        let writeOffCost = 0;
+        setIngredients((prev) =>
+          prev.map((ing) => {
+            const used = usageMap.get(ing.id);
+            if (!used) return ing;
+            writeOffCost += used * ing.costPerUnit;
+            const nextStock = Math.max(0, Number((ing.inStock - used).toFixed(3)));
+            return { ...ing, inStock: nextStock };
+          })
+        );
+        setStockDocs((prev) => [
+          {
+            id: `sd-wo-cancel-${Date.now()}`,
+            number: `СП-${String(32 + prev.length).padStart(4, '0')}`,
+            type: 'writeoff',
+            warehouse: { ru: 'Списание при отмене заказа', ky: 'Жокко чыгарууда эсептен чыгаруу' },
+            date: '20.11.2026',
+            itemsCount: usageMap.size,
+            totalAmount: Math.round(writeOffCost),
+            status: 'conducted',
+            responsible: actorName,
+            note: {
+              ru: `Отмена ${order.orderNumber} (${order.tableNumber ? `Стол ${order.tableNumber}` : 'Быстрый чек'}): ${cleanReason}`,
+              ky: `${order.orderNumber} жокко чыгарылды: ${cleanReason}`,
+            },
+          },
+          ...prev,
+        ]);
+      }
+    }
+
+    // 6. Log management alert & play alert chime
+    const orderSubtotal = order.items.reduce(
+      (sum, it) => sum + (it.unitPrice + it.modifiers.reduce((ms, m) => ms + m.priceDelta, 0)) * it.qty,
+      0
+    );
+    const placeRu = order.tableNumber ? `Стол ${order.tableNumber}` : 'Быстрый чек';
+    const placeKy = order.tableNumber ? `Стол ${order.tableNumber}` : 'Тез чек';
+    setAlerts((prev) => [
+      {
+        id: `al-cancel-${Date.now()}`,
+        source: { ru: 'Касса / Отмена', ky: 'Касса / Жокко чыгаруу' },
+        title: {
+          ru: `Отменён заказ ${order.orderNumber} (${placeRu}, ${orderSubtotal} сом) · ${cleanReason} · ${actorName}`,
+          ky: `${order.orderNumber} буйрутмасы жокко чыгарылды (${placeKy}) · ${cleanReason}`,
+        },
+        time: cancelTime,
+        read: false,
+      },
+      ...prev,
+    ]);
+    playPosChime(hardwareSettings.mutePrintSounds, 'alert');
+  };
+
   const voidClosedCheck = (checkId: string) => {
     const chk = closedChecks.find((c) => c.id === checkId);
     if (!chk || chk.refunded) return;
@@ -991,9 +1113,37 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       prev.map((d) => {
         if (d.id !== id) return d;
         const idx = seq.indexOf(d.status);
-        return idx < seq.length - 1 ? { ...d, status: seq[idx + 1] } : d;
+        return idx >= 0 && idx < seq.length - 1 ? { ...d, status: seq[idx + 1] } : d;
       })
     );
+  };
+
+  const cancelDeliveryOrder = (id: string, reason: string) => {
+    const dlv = deliveryOrders.find((d) => d.id === id);
+    if (!dlv || dlv.status === 'delivered' || dlv.status === 'cancelled') return;
+    const cleanReason = reason.trim() || (lang === 'ru' ? 'Отмена доставки' : 'Жеткирүү жокко чыгарылды');
+    setDeliveryOrders((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, status: 'cancelled', cancelReason: cleanReason } : d))
+    );
+    if (dlv.courierId) {
+      setCouriers((prev) =>
+        prev.map((c) => (c.id === dlv.courierId ? { ...c, activeOrders: Math.max(0, c.activeOrders - 1) } : c))
+      );
+    }
+    setAlerts((prev) => [
+      {
+        id: `al-dlv-cancel-${Date.now()}`,
+        source: { ru: 'Доставка / Отмена', ky: 'Жеткирүү / Жокко чыгаруу' },
+        title: {
+          ru: `Отменена доставка ${dlv.number} (${dlv.clientName}, ${dlv.amount + dlv.deliveryFee} сом) · ${cleanReason} · ${actorName}`,
+          ky: `${dlv.number} жеткирүү жокко чыгарылды (${dlv.clientName}) · ${cleanReason}`,
+        },
+        time: nowHHMM(),
+        read: false,
+      },
+      ...prev,
+    ]);
+    playPosChime(hardwareSettings.mutePrintSounds, 'alert');
   };
 
   const assignCourier = (orderId: string, courierId: string) => {
@@ -1563,6 +1713,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         requestPrecheck,
         sendOrderToKitchen,
         payAndCloseOrder,
+        cancelOrder,
         voidClosedCheck,
         kitchenTickets,
         printStations,
@@ -1589,6 +1740,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         deliveryZones,
         addDeliveryOrder,
         advanceDeliveryOrder,
+        cancelDeliveryOrder,
         assignCourier,
         toggleCourierAvail,
         toggleDeliveryZone,
