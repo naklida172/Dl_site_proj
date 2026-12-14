@@ -1,0 +1,145 @@
+[debug] [2026-12-14T07:28:24.730Z] ----------------------------------------------------------------------
+[debug] [2026-12-14T07:28:24.732Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Adi\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js login
+[debug] [2026-12-14T07:28:24.732Z] CLI Version:   15.39.0
+[debug] [2026-12-14T07:28:24.732Z] Platform:      win32
+[debug] [2026-12-14T07:28:24.732Z] Node Version:  v26.15.0
+[debug] [2026-12-14T07:28:24.732Z] Detected Agent: unknown
+[debug] [2026-12-14T07:28:24.732Z] Time:          Mon Dec 14 2026 13:28:24 GMT+0600 (Kyrgyzstan Time)
+[debug] [2026-12-14T07:28:24.732Z] ----------------------------------------------------------------------
+[debug] 
+[info] i  The Firebase CLI’s MCP server feature can optionally make use of Gemini in Firebase. Learn more about Gemini in Firebase and how it uses your data: https://firebase.google.com/docs/gemini-in-firebase#how-gemini-in-firebase-uses-your-data 
+[info] 
+[info] i  Firebase optionally collects CLI and Emulator Suite usage and error reporting information to help improve our products. Data is collected in accordance with Google's privacy policy (https://policies.google.com/privacy) and is not used to identify you. 
+[info] 
+[info] i  To change your preferences at any time, run `firebase logout` and `firebase login` again. 
+[info] 
+[info] Visit this URL on this device to log in:
+[info] https://accounts.google.com/o/oauth2/auth?client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com&scope=email%20openid%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloudplatformprojects.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Ffirebase%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&response_type=code&state=213275320&redirect_uri=http%3A%2F%2Flocalhost%3A9005
+[info] 
+[info] Waiting for authentication...
+[debug] [2026-12-14T07:28:28.883Z] Error: spawn cmd ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-12-14T07:33:04.360Z] ----------------------------------------------------------------------
+[debug] [2026-12-14T07:33:04.362Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Adi\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js login --reauth
+[debug] [2026-12-14T07:33:04.362Z] CLI Version:   15.39.0
+[debug] [2026-12-14T07:33:04.362Z] Platform:      win32
+[debug] [2026-12-14T07:33:04.362Z] Node Version:  v26.15.0
+[debug] [2026-12-14T07:33:04.362Z] Detected Agent: unknown
+[debug] [2026-12-14T07:33:04.362Z] Time:          Mon Dec 14 2026 13:33:04 GMT+0600 (Kyrgyzstan Time)
+[debug] [2026-12-14T07:33:04.362Z] ----------------------------------------------------------------------
+[debug] 
+[info] 
+[info] Visit this URL on this device to log in:
+[info] https://accounts.google.com/o/oauth2/auth?client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com&scope=email%20openid%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloudplatformprojects.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Ffirebase%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&response_type=code&state=268126671&redirect_uri=http%3A%2F%2Flocalhost%3A9005
+[info] 
+[info] Waiting for authentication...
+[debug] [2026-12-14T07:33:04.536Z] Error: spawn cmd ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-12-14T07:33:44.998Z] ----------------------------------------------------------------------
+[debug] [2026-12-14T07:33:45.000Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Adi\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js login --debug
+[debug] [2026-12-14T07:33:45.001Z] CLI Version:   15.39.0
+[debug] [2026-12-14T07:33:45.001Z] Platform:      win32
+[debug] [2026-12-14T07:33:45.001Z] Node Version:  v26.15.0
+[debug] [2026-12-14T07:33:45.002Z] Detected Agent: unknown
+[debug] [2026-12-14T07:33:45.002Z] Time:          Mon Dec 14 2026 13:33:45 GMT+0600 (Kyrgyzstan Time)
+[debug] [2026-12-14T07:33:45.002Z] ----------------------------------------------------------------------
+[debug] 
+[info] i  The Firebase CLI’s MCP server feature can optionally make use of Gemini in Firebase. Learn more about Gemini in Firebase and how it uses your data: https://firebase.google.com/docs/gemini-in-firebase#how-gemini-in-firebase-uses-your-data 
+[info] 
+[info] i  Firebase optionally collects CLI and Emulator Suite usage and error reporting information to help improve our products. Data is collected in accordance with Google's privacy policy (https://policies.google.com/privacy) and is not used to identify you. 
+[info] 
+[info] i  To change your preferences at any time, run `firebase logout` and `firebase login` again. 
+[info] 
+[info] Visit this URL on this device to log in:
+[info] https://accounts.google.com/o/oauth2/auth?client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com&scope=email%20openid%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloudplatformprojects.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Ffirebase%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&response_type=code&state=34294010&redirect_uri=http%3A%2F%2Flocalhost%3A9005
+[info] 
+[info] Waiting for authentication...
+[debug] [2026-12-14T07:33:49.584Z] Error: spawn cmd ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-12-14T07:35:12.264Z] ----------------------------------------------------------------------
+[debug] [2026-12-14T07:35:12.265Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Adi\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js login
+[debug] [2026-12-14T07:35:12.266Z] CLI Version:   15.39.0
+[debug] [2026-12-14T07:35:12.266Z] Platform:      win32
+[debug] [2026-12-14T07:35:12.266Z] Node Version:  v26.15.0
+[debug] [2026-12-14T07:35:12.266Z] Detected Agent: unknown
+[debug] [2026-12-14T07:35:12.266Z] Time:          Mon Dec 14 2026 13:35:12 GMT+0600 (Kyrgyzstan Time)
+[debug] [2026-12-14T07:35:12.266Z] ----------------------------------------------------------------------
+[debug] 
+[info] i  The Firebase CLI’s MCP server feature can optionally make use of Gemini in Firebase. Learn more about Gemini in Firebase and how it uses your data: https://firebase.google.com/docs/gemini-in-firebase#how-gemini-in-firebase-uses-your-data 
+[info] 
+[info] i  Firebase optionally collects CLI and Emulator Suite usage and error reporting information to help improve our products. Data is collected in accordance with Google's privacy policy (https://policies.google.com/privacy) and is not used to identify you. 
+[info] 
+[info] i  To change your preferences at any time, run `firebase logout` and `firebase login` again. 
+[info] 
+[info] Visit this URL on this device to log in:
+[info] https://accounts.google.com/o/oauth2/auth?client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com&scope=email%20openid%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloudplatformprojects.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Ffirebase%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&response_type=code&state=93191800&redirect_uri=http%3A%2F%2Flocalhost%3A9005
+[info] 
+[info] Waiting for authentication...
+[debug] [2026-12-14T07:35:18.265Z] Error: spawn cmd ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-12-14T07:36:18.264Z] ----------------------------------------------------------------------
+[debug] [2026-12-14T07:36:18.266Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Adi\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js login
+[debug] [2026-12-14T07:36:18.266Z] CLI Version:   15.39.0
+[debug] [2026-12-14T07:36:18.266Z] Platform:      win32
+[debug] [2026-12-14T07:36:18.267Z] Node Version:  v26.15.0
+[debug] [2026-12-14T07:36:18.267Z] Detected Agent: unknown
+[debug] [2026-12-14T07:36:18.267Z] Time:          Mon Dec 14 2026 13:36:18 GMT+0600 (Kyrgyzstan Time)
+[debug] [2026-12-14T07:36:18.267Z] ----------------------------------------------------------------------
+[debug] 
+[info] i  The Firebase CLI’s MCP server feature can optionally make use of Gemini in Firebase. Learn more about Gemini in Firebase and how it uses your data: https://firebase.google.com/docs/gemini-in-firebase#how-gemini-in-firebase-uses-your-data 
+[info] 
+[info] i  Firebase optionally collects CLI and Emulator Suite usage and error reporting information to help improve our products. Data is collected in accordance with Google's privacy policy (https://policies.google.com/privacy) and is not used to identify you. 
+[info] 
+[info] i  To change your preferences at any time, run `firebase logout` and `firebase login` again. 
+[info] 
+[info] Visit this URL on this device to log in:
+[info] https://accounts.google.com/o/oauth2/auth?client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com&scope=email%20openid%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloudplatformprojects.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Ffirebase%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&response_type=code&state=469859585&redirect_uri=http%3A%2F%2Flocalhost%3A9005
+[info] 
+[info] Waiting for authentication...
+[debug] [2026-12-14T07:36:20.434Z] Error: spawn cmd ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-12-14T07:37:08.980Z] ----------------------------------------------------------------------
+[debug] [2026-12-14T07:37:08.982Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Adi\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js login
+[debug] [2026-12-14T07:37:08.983Z] CLI Version:   15.39.0
+[debug] [2026-12-14T07:37:08.983Z] Platform:      win32
+[debug] [2026-12-14T07:37:08.983Z] Node Version:  v26.15.0
+[debug] [2026-12-14T07:37:08.983Z] Detected Agent: unknown
+[debug] [2026-12-14T07:37:08.983Z] Time:          Mon Dec 14 2026 13:37:08 GMT+0600 (Kyrgyzstan Time)
+[debug] [2026-12-14T07:37:08.983Z] ----------------------------------------------------------------------
+[debug] 
+[info] i  The Firebase CLI’s MCP server feature can optionally make use of Gemini in Firebase. Learn more about Gemini in Firebase and how it uses your data: https://firebase.google.com/docs/gemini-in-firebase#how-gemini-in-firebase-uses-your-data 
+[info] 
+[info] i  Firebase optionally collects CLI and Emulator Suite usage and error reporting information to help improve our products. Data is collected in accordance with Google's privacy policy (https://policies.google.com/privacy) and is not used to identify you. 
+[info] 
+[info] i  To change your preferences at any time, run `firebase logout` and `firebase login` again. 
+[info] 
+[info] Visit this URL on this device to log in:
+[info] https://accounts.google.com/o/oauth2/auth?client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com&scope=email%20openid%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloudplatformprojects.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Ffirebase%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&response_type=code&state=878761194&redirect_uri=http%3A%2F%2Flocalhost%3A9005
+[info] 
+[info] Waiting for authentication...
+[debug] [2026-12-14T07:37:10.543Z] Error: spawn cmd ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+[error] 
+[error] Error: An unexpected error has occurred.

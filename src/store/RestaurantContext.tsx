@@ -54,6 +54,7 @@ import {
   SupplierItem,
   TechCard,
   ToastMessage,
+  WarehouseZoneId,
   WhatsAppDispatchLog,
 } from '../types';
 import {
@@ -97,7 +98,7 @@ import {
   SEED_TECHCARDS,
   SEED_WEEKLY_SHIFTS,
 } from '../data/mockData';
-import { RESTAURANT_MODULES, tx } from '../i18n/translations';
+import { RESTAURANT_MODULES, UI, tx } from '../i18n/translations';
 import {
   buildWhatsAppUrl,
   downloadReceiptFile,
@@ -225,7 +226,23 @@ interface RestaurantContextType {
   techCards: TechCard[];
   stockDocs: StockDocument[];
   suppliers: SupplierItem[];
+  addIngredient: (item: Omit<IngredientStock, 'id'>) => void;
+  updateIngredient: (id: string, patch: Partial<Omit<IngredientStock, 'id'>>) => void;
+  deleteIngredient: (id: string) => void;
+  adjustIngredientStock: (params: {
+    ingredientId: string;
+    mode: 'receipt' | 'writeoff' | 'production' | 'inventory';
+    quantity: number;
+    note?: string;
+  }) => void;
+  transferIngredientWarehouse: (params: {
+    ingredientId: string;
+    targetWarehouseId: WarehouseZoneId;
+    quantity: number;
+    note?: string;
+  }) => void;
   addTechCardIngredient: (tcId: string, ingredientId: string, grossQty: number) => void;
+  removeTechCardIngredient: (tcId: string, index: number) => void;
   addStockDocument: (doc: Omit<StockDocument, 'id'>) => void;
   toggleStockDocStatus: (docId: string) => void;
   addSupplier: (s: Omit<SupplierItem, 'id'>) => void;
@@ -1079,6 +1096,233 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   // Inventory, Tech Cards & Suppliers
+  const maybeRaiseLowStockAlert = (ing: IngredientStock, prevStock: number, nextStock: number, contextLabel: string) => {
+    if (prevStock >= ing.minStock && nextStock < ing.minStock) {
+      const time = nowHHMM();
+      setAlerts((prev) => [
+        {
+          id: `al-low-${Date.now()}-${ing.id}`,
+          source: { ru: 'Склад', ky: 'Кампа' },
+          title: {
+            ru: `Низкий остаток (${contextLabel}): ${tx(ing.name, 'ru')} (${nextStock} < ${ing.minStock} ${tx(ing.unit, 'ru')})`,
+            ky: `Калдык аз (${contextLabel}): ${tx(ing.name, 'ky')} (${nextStock} < ${ing.minStock})`,
+          },
+          time,
+          read: false,
+        },
+        ...prev,
+      ]);
+      if (hardwareSettings.whatsappAutoNotify.lowStock) {
+        dispatchWhatsApp(
+          'Дефицит склада',
+          `Низкий остаток (${tx(ing.warehouse, 'ru')}): ${tx(ing.name, 'ru')} — ${nextStock} ${tx(ing.unit, 'ru')} (мин. ${ing.minStock}). Отв.: ${actorName}`
+        );
+      }
+    }
+  };
+
+  const addIngredient = (item: Omit<IngredientStock, 'id'>) => {
+    const newIng: IngredientStock = {
+      ...item,
+      id: `ing-${Date.now()}`,
+      warehouse: item.warehouse || UI.warehouseZones[item.warehouseId],
+    };
+    setIngredients((prev) => [newIng, ...prev]);
+    if (newIng.inStock > 0) {
+      setStockDocs((prev) => [
+        {
+          id: `sd-init-${Date.now()}`,
+          number: `ПН-${String(85 + prev.length).padStart(4, '0')}`,
+          type: 'receipt',
+          warehouse: newIng.warehouse,
+          date: '20.11.2026',
+          itemsCount: 1,
+          totalAmount: Math.round(newIng.inStock * newIng.costPerUnit),
+          status: 'conducted',
+          responsible: actorName,
+          note: {
+            ru: `Добавлена позиция: ${tx(newIng.name, 'ru')} (${newIng.inStock} ${tx(newIng.unit, 'ru')})`,
+            ky: `Жаңы азык: ${tx(newIng.name, 'ky')} (${newIng.inStock} ${tx(newIng.unit, 'ky')})`,
+          },
+        },
+        ...prev,
+      ]);
+    }
+  };
+
+  const updateIngredient = (id: string, patch: Partial<Omit<IngredientStock, 'id'>>) => {
+    setIngredients((prev) =>
+      prev.map((ing) => {
+        if (ing.id !== id) return ing;
+        const nextWhId = patch.warehouseId ?? ing.warehouseId;
+        const nextWh = patch.warehouse ?? (patch.warehouseId ? UI.warehouseZones[nextWhId] : ing.warehouse);
+        return { ...ing, ...patch, warehouseId: nextWhId, warehouse: nextWh };
+      })
+    );
+  };
+
+  const deleteIngredient = (id: string) => {
+    setIngredients((prev) => prev.filter((ing) => ing.id !== id));
+  };
+
+  const adjustIngredientStock = ({
+    ingredientId,
+    mode,
+    quantity,
+    note,
+  }: {
+    ingredientId: string;
+    mode: 'receipt' | 'writeoff' | 'production' | 'inventory';
+    quantity: number;
+    note?: string;
+  }) => {
+    const target = ingredients.find((i) => i.id === ingredientId);
+    if (!target) return;
+    const qty = Math.max(0, Number(quantity) || 0);
+    if (mode !== 'inventory' && qty <= 0) return;
+
+    const prevStock = target.inStock;
+    const nextStock =
+      mode === 'receipt' || mode === 'production'
+        ? Number((prevStock + qty).toFixed(3))
+        : mode === 'writeoff'
+        ? Math.max(0, Number((prevStock - qty).toFixed(3)))
+        : Number(qty.toFixed(3));
+
+    setIngredients((prev) =>
+      prev.map((ing) => (ing.id === ingredientId ? { ...ing, inStock: nextStock } : ing))
+    );
+
+    const diff = Number((nextStock - prevStock).toFixed(3));
+    const absDelta = Math.abs(diff);
+    const prefMap: Record<'receipt' | 'writeoff' | 'production' | 'inventory', string> = {
+      receipt: 'ПН',
+      writeoff: 'СП',
+      production: 'ВП',
+      inventory: 'ИН',
+    };
+
+    const autoNoteRu =
+      mode === 'receipt'
+        ? `Приход: ${tx(target.name, 'ru')} (+${qty} ${tx(target.unit, 'ru')}, ост. ${nextStock})`
+        : mode === 'production'
+        ? `Выпуск партии: ${tx(target.name, 'ru')} (+${qty} ${tx(target.unit, 'ru')}, ост. ${nextStock})`
+        : mode === 'writeoff'
+        ? `Списание: ${tx(target.name, 'ru')} (-${qty} ${tx(target.unit, 'ru')}, ост. ${nextStock})`
+        : `Инвентаризация: ${tx(target.name, 'ru')} (${prevStock} → ${nextStock} ${tx(target.unit, 'ru')})`;
+
+    const autoNoteKy =
+      mode === 'receipt'
+        ? `Кирим: ${tx(target.name, 'ky')} (+${qty} ${tx(target.unit, 'ky')})`
+        : mode === 'production'
+        ? `Партия: ${tx(target.name, 'ky')} (+${qty} ${tx(target.unit, 'ky')})`
+        : mode === 'writeoff'
+        ? `Эсептен чыгаруу: ${tx(target.name, 'ky')} (-${qty} ${tx(target.unit, 'ky')})`
+        : `Инвентаризация: ${tx(target.name, 'ky')} (${prevStock} → ${nextStock})`;
+
+    setStockDocs((prev) => [
+      {
+        id: `sd-adj-${Date.now()}`,
+        number: `${prefMap[mode]}-${String(85 + prev.length).padStart(4, '0')}`,
+        type: mode,
+        warehouse: target.warehouse,
+        date: '20.11.2026',
+        itemsCount: mode === 'inventory' ? 1 : qty,
+        totalAmount: Math.round((mode === 'inventory' ? absDelta : qty) * target.costPerUnit),
+        status: 'conducted',
+        responsible: actorName,
+        note: note?.trim()
+          ? { ru: `${autoNoteRu} · ${note.trim()}`, ky: `${autoNoteKy} · ${note.trim()}` }
+          : { ru: autoNoteRu, ky: autoNoteKy },
+      },
+      ...prev,
+    ]);
+
+    maybeRaiseLowStockAlert(target, prevStock, nextStock, tx(UI.docTypes[mode], 'ru'));
+  };
+
+  const transferIngredientWarehouse = ({
+    ingredientId,
+    targetWarehouseId,
+    quantity,
+    note,
+  }: {
+    ingredientId: string;
+    targetWarehouseId: WarehouseZoneId;
+    quantity: number;
+    note?: string;
+  }) => {
+    const srcItem = ingredients.find((i) => i.id === ingredientId);
+    if (!srcItem || srcItem.warehouseId === targetWarehouseId) return;
+    const qty = Math.max(0, Number(quantity) || 0);
+    if (qty <= 0) return;
+
+    const actualQty = Math.min(srcItem.inStock, qty);
+    if (actualQty <= 0) return;
+
+    const prevStock = srcItem.inStock;
+    const nextSrcStock = Math.max(0, Number((prevStock - actualQty).toFixed(3)));
+    const targetWhLabel = UI.warehouseZones[targetWarehouseId];
+
+    setIngredients((prev) => {
+      const updated = prev.map((ing) =>
+        ing.id === ingredientId ? { ...ing, inStock: nextSrcStock } : ing
+      );
+      const existingTarget = updated.find(
+        (ing) =>
+          ing.warehouseId === targetWarehouseId &&
+          tx(ing.name, 'ru').toLowerCase() === tx(srcItem.name, 'ru').toLowerCase()
+      );
+      if (existingTarget) {
+        return updated.map((ing) =>
+          ing.id === existingTarget.id
+            ? { ...ing, inStock: Number((ing.inStock + actualQty).toFixed(3)) }
+            : ing
+        );
+      }
+      const whSuffix: Record<WarehouseZoneId, string> = {
+        kitchen: 'К',
+        bar: 'Б',
+        bakery: 'В',
+        cold: 'Х',
+      };
+      return [
+        ...updated,
+        {
+          ...srcItem,
+          id: `ing-tr-${Date.now()}`,
+          code: `${srcItem.code}-${whSuffix[targetWarehouseId]}`,
+          warehouseId: targetWarehouseId,
+          warehouse: targetWhLabel,
+          inStock: actualQty,
+        },
+      ];
+    });
+
+    const baseRu = `${tx(srcItem.warehouse, 'ru')} → ${tx(targetWhLabel, 'ru')}: ${tx(srcItem.name, 'ru')} (${actualQty} ${tx(srcItem.unit, 'ru')})`;
+    const baseKy = `${tx(srcItem.warehouse, 'ky')} → ${tx(targetWhLabel, 'ky')}: ${tx(srcItem.name, 'ky')} (${actualQty})`;
+
+    setStockDocs((prev) => [
+      {
+        id: `sd-tr-${Date.now()}`,
+        number: `ПР-${String(40 + prev.length).padStart(4, '0')}`,
+        type: 'transfer',
+        warehouse: srcItem.warehouse,
+        date: '20.11.2026',
+        itemsCount: actualQty,
+        totalAmount: Math.round(actualQty * srcItem.costPerUnit),
+        status: 'conducted',
+        responsible: actorName,
+        note: note?.trim()
+          ? { ru: `${baseRu} · ${note.trim()}`, ky: `${baseKy} · ${note.trim()}` }
+          : { ru: baseRu, ky: baseKy },
+      },
+      ...prev,
+    ]);
+
+    maybeRaiseLowStockAlert(srcItem, prevStock, nextSrcStock, 'Перемещение');
+  };
+
   const addTechCardIngredient = (tcId: string, ingredientId: string, grossQty: number) => {
     const ing = ingredients.find((i) => i.id === ingredientId);
     if (!ing) return;
@@ -1099,6 +1343,16 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
                 },
               ],
             }
+          : tc
+      )
+    );
+  };
+
+  const removeTechCardIngredient = (tcId: string, index: number) => {
+    setTechCards((prev) =>
+      prev.map((tc) =>
+        tc.id === tcId
+          ? { ...tc, ingredients: tc.ingredients.filter((_, idx) => idx !== index) }
           : tc
       )
     );
@@ -1351,7 +1605,13 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         techCards,
         stockDocs,
         suppliers,
+        addIngredient,
+        updateIngredient,
+        deleteIngredient,
+        adjustIngredientStock,
+        transferIngredientWarehouse,
         addTechCardIngredient,
+        removeTechCardIngredient,
         addStockDocument,
         toggleStockDocStatus,
         addSupplier,
