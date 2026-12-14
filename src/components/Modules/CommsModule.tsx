@@ -15,7 +15,6 @@ export const CommsModule: React.FC = () => {
     dishes,
     ingredients,
     cashShift,
-    stockDocs,
     currentStaff,
     hardwareSettings,
     updateHardwareSettings,
@@ -313,7 +312,6 @@ export const CommsModule: React.FC = () => {
     const lowStockList = ingredients.filter((i) => i.inStock <= i.minStock);
     const stopList = dishes.filter((d) => d.stopListed);
     const flaggedList = dishes.filter((d) => d.flagged);
-    const recentTransfers = stockDocs.filter((d) => d.type === 'transfer' || d.type === 'production').slice(0, 4);
 
     const triggerWhatsApp = (category: string, text: string) => {
       const url = dispatchWhatsApp(category, text);
@@ -325,7 +323,6 @@ export const CommsModule: React.FC = () => {
       { key: 'houseComp', label: { ru: 'Чеки «Дом / Хозяева» (0 сом)', ky: '«Үй / Ээлери» чектери (0 сом)' } },
       { key: 'lowStock', label: { ru: 'Критический остаток на складах', ky: 'Кампалардагы аз калдык' } },
       { key: 'flaggedDish', label: { ru: 'Отмеченные блюда (Шеф/Админ)', ky: 'Белгиленген тамактар' } },
-      { key: 'branchTransfer', label: { ru: 'Перемещения между филиалами', ky: 'Филиалдар аралык которуу' } },
     ];
 
     return (
@@ -414,19 +411,6 @@ export const CommsModule: React.FC = () => {
                   {lang === 'ru' ? `Отмеченные (${flaggedList.length})` : `Белгилүү (${flaggedList.length})`}
                 </button>
               )}
-
-              <button
-                type="button"
-                className="btn"
-                onClick={() =>
-                  triggerWhatsApp(
-                    'Трансферы филиалов',
-                    `Последние партии/трансферы: ${recentTransfers.map((t) => `${t.number}: ${t.note ? tx(t.note, lang) : tx(t.warehouse, lang)} (${formatSom(t.totalAmount)})`).join(' | ') || 'нет'}`
-                  )
-                }
-              >
-                {lang === 'ru' ? 'Трансферы филиалов' : 'Филиал которуулары'}
-              </button>
             </div>
 
             <form

@@ -102,7 +102,6 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     tabs: [
       { id: 'techcards', label: { ru: 'Техкарты (ТТК)', ky: 'Техкарталар (ТТК)' } },
       { id: 'stocks', label: { ru: 'Склады: Бар и Выпечка', ky: 'Кампалар: Бар жана Наабайкана' } },
-      { id: 'branches', label: { ru: 'Филиалы и партии', ky: 'Филиалдар жана партиялар' } },
       { id: 'docs', label: { ru: 'Накладные и чеки', ky: 'Коштомо кагаздар' } },
       { id: 'suppliers', label: { ru: 'Поставщики', ky: 'Жеткирүүчүлөр' } },
     ],

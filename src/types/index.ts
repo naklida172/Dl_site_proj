@@ -281,15 +281,7 @@ export interface DeliveryZone {
 }
 
 // 6. Inventory & Tech Cards (StoreHouse integration)
-export type BranchId = 'br_main' | 'br_south' | 'br_osh';
 export type WarehouseZoneId = 'kitchen' | 'bar' | 'bakery' | 'cold';
-
-export interface BranchDef {
-  id: BranchId;
-  name: LText;
-  address: LText;
-  isMain: boolean;
-}
 
 export interface IngredientStock {
   id: string;
@@ -301,7 +293,6 @@ export interface IngredientStock {
   costPerUnit: number;
   warehouse: LText;
   warehouseId: WarehouseZoneId;
-  branchId: BranchId;
 }
 
 export interface TechCardIngredient {
@@ -340,9 +331,6 @@ export interface StockDocument {
   totalAmount: number;
   status: 'conducted' | 'draft';
   responsible: string;
-  branchId?: BranchId;
-  targetBranchId?: BranchId;
-  targetWarehouse?: LText;
   note?: LText;
   checkNumber?: string;
 }
@@ -444,7 +432,6 @@ export interface HardwareSettings {
     houseComp: boolean;
     lowStock: boolean;
     flaggedDish: boolean;
-    branchTransfer: boolean;
   };
 }
 

@@ -1,7 +1,6 @@
 import {
   AutoRule,
   BanquetDeal,
-  BranchDef,
   CashDrawerOp,
   CashShift,
   ChecklistItem,
@@ -41,27 +40,6 @@ import {
   TechCard,
 } from '../types';
 
-export const SEED_BRANCHES: BranchDef[] = [
-  {
-    id: 'br_main',
-    name: { ru: 'Центр (Главный ресторан)', ky: 'Борбор (Негизги ресторан)' },
-    address: { ru: 'пр. Чуй, 158', ky: 'Чүй пр., 158' },
-    isMain: true,
-  },
-  {
-    id: 'br_south',
-    name: { ru: 'Филиал Юг (Джал)', ky: 'Түштүк филиалы (Джал)' },
-    address: { ru: 'мкр. Джал, ул. Тыналиева, 12', ky: 'Джал кичи району, Тыналиев көч., 12' },
-    isMain: false,
-  },
-  {
-    id: 'br_osh',
-    name: { ru: 'Филиал Ош', ky: 'Ош филиалы' },
-    address: { ru: 'г. Ош, ул. Ленина, 310', ky: 'Ош ш., Ленин көч., 310' },
-    isMain: false,
-  },
-];
-
 export const DEFAULT_HARDWARE_SETTINGS: HardwareSettings = {
   mutePrintSounds: false,
   printTwoCopies: true,
@@ -73,7 +51,6 @@ export const DEFAULT_HARDWARE_SETTINGS: HardwareSettings = {
     houseComp: true,
     lowStock: true,
     flaggedDish: false,
-    branchTransfer: true,
   },
 };
 
@@ -1012,21 +989,18 @@ export const SEED_DELIVERY_ZONES: DeliveryZone[] = [
 ];
 
 export const SEED_INGREDIENTS: IngredientStock[] = [
-  { id: 'ing1', code: 'ПР-01', name: { ru: 'Говядина вырезка мраморная', ky: 'Мрамор уй эти' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 14.5, minStock: 6, costPerUnit: 980, warehouse: { ru: 'Основная кухня', ky: 'Негизги ашкана' }, warehouseId: 'kitchen', branchId: 'br_main' },
-  { id: 'ing2', code: 'ПР-02', name: { ru: 'Баранина мякоть (конина/баранина)', ky: 'Кой эти / жылкы эти' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 22.0, minStock: 10, costPerUnit: 640, warehouse: { ru: 'Основная кухня', ky: 'Негизги ашкана' }, warehouseId: 'kitchen', branchId: 'br_main' },
-  { id: 'ing3', code: 'ПР-03', name: { ru: 'Тесто свежее домашнее', ky: 'Үй камыры' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 18.0, minStock: 8, costPerUnit: 110, warehouse: { ru: 'Основная кухня', ky: 'Негизги ашкана' }, warehouseId: 'kitchen', branchId: 'br_main' },
-  { id: 'ing4', code: 'ПР-04', name: { ru: 'Креветки тигровые 16/20', ky: 'Тигр креветкасы 16/20' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 3.2, minStock: 4, costPerUnit: 1450, warehouse: { ru: 'Холодильная камера', ky: 'Муздаткыч камера' }, warehouseId: 'cold', branchId: 'br_main' },
-  { id: 'ing5', code: 'ПР-05', name: { ru: 'Сыр Пармезан выдержанный', ky: 'Пармезан сыры' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 5.4, minStock: 2, costPerUnit: 1320, warehouse: { ru: 'Холодильная камера', ky: 'Муздаткыч камера' }, warehouseId: 'cold', branchId: 'br_main' },
-  { id: 'ing6', code: 'БР-01', name: { ru: 'Кофе зерновой Arabica', ky: 'Арабика кофе даны' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 7.0, minStock: 3, costPerUnit: 1600, warehouse: { ru: 'Склад бара', ky: 'Бар кампасы' }, warehouseId: 'bar', branchId: 'br_main' },
-  { id: 'ing7', code: 'БР-02', name: { ru: 'Облепиха свежемороженая', ky: 'Тоңдурулган чычырканак' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 2.1, minStock: 3, costPerUnit: 380, warehouse: { ru: 'Склад бара', ky: 'Бар кампасы' }, warehouseId: 'bar', branchId: 'br_main' },
-  { id: 'ing8', code: 'БР-03', name: { ru: 'Сиропы барные (ассорти)', ky: 'Бар сироптору' }, unit: { ru: 'л', ky: 'л' }, inStock: 12.0, minStock: 4, costPerUnit: 650, warehouse: { ru: 'Склад бара', ky: 'Бар кампасы' }, warehouseId: 'bar', branchId: 'br_main' },
-  { id: 'ing9', code: 'ВП-01', name: { ru: 'Мука пшеничная в/с', ky: 'Жогорку сорт ун' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 45.0, minStock: 15, costPerUnit: 68, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery', branchId: 'br_main' },
-  { id: 'ing10', code: 'ВП-02', name: { ru: 'Масло сливочное 82.5%', ky: 'Сары май 82.5%' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 11.5, minStock: 5, costPerUnit: 790, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery', branchId: 'br_main' },
-  { id: 'ing11', code: 'ВП-03', name: { ru: 'Самса слоёная (готовая партия)', ky: 'Каттама самса (даяр партия)' }, unit: { ru: 'шт.', ky: 'даана' }, inStock: 100, minStock: 30, costPerUnit: 62, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery', branchId: 'br_main' },
-  { id: 'ing12', code: 'ВП-04', name: { ru: 'Круассаны миндальные (партия)', ky: 'Бадам круассаны (партия)' }, unit: { ru: 'шт.', ky: 'даана' }, inStock: 40, minStock: 15, costPerUnit: 115, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery', branchId: 'br_main' },
-  { id: 'ing13', code: 'ВП-03-Ю', name: { ru: 'Самса слоёная (готовая партия)', ky: 'Каттама самса (даяр партия)' }, unit: { ru: 'шт.', ky: 'даана' }, inStock: 35, minStock: 20, costPerUnit: 62, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery', branchId: 'br_south' },
-  { id: 'ing14', code: 'БР-01-Ю', name: { ru: 'Кофе зерновой Arabica', ky: 'Арабика кофе даны' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 4.5, minStock: 2, costPerUnit: 1600, warehouse: { ru: 'Склад бара', ky: 'Бар кампасы' }, warehouseId: 'bar', branchId: 'br_south' },
-  { id: 'ing15', code: 'ВП-03-О', name: { ru: 'Самса слоёная (готовая партия)', ky: 'Каттама самса (даяр партия)' }, unit: { ru: 'шт.', ky: 'даана' }, inStock: 20, minStock: 25, costPerUnit: 62, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery', branchId: 'br_osh' },
+  { id: 'ing1', code: 'ПР-01', name: { ru: 'Говядина вырезка мраморная', ky: 'Мрамор уй эти' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 14.5, minStock: 6, costPerUnit: 980, warehouse: { ru: 'Основная кухня', ky: 'Негизги ашкана' }, warehouseId: 'kitchen' },
+  { id: 'ing2', code: 'ПР-02', name: { ru: 'Баранина мякоть (конина/баранина)', ky: 'Кой эти / жылкы эти' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 22.0, minStock: 10, costPerUnit: 640, warehouse: { ru: 'Основная кухня', ky: 'Негизги ашкана' }, warehouseId: 'kitchen' },
+  { id: 'ing3', code: 'ПР-03', name: { ru: 'Тесто свежее домашнее', ky: 'Үй камыры' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 18.0, minStock: 8, costPerUnit: 110, warehouse: { ru: 'Основная кухня', ky: 'Негизги ашкана' }, warehouseId: 'kitchen' },
+  { id: 'ing4', code: 'ПР-04', name: { ru: 'Креветки тигровые 16/20', ky: 'Тигр креветкасы 16/20' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 3.2, minStock: 4, costPerUnit: 1450, warehouse: { ru: 'Холодильная камера', ky: 'Муздаткыч камера' }, warehouseId: 'cold' },
+  { id: 'ing5', code: 'ПР-05', name: { ru: 'Сыр Пармезан выдержанный', ky: 'Пармезан сыры' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 5.4, minStock: 2, costPerUnit: 1320, warehouse: { ru: 'Холодильная камера', ky: 'Муздаткыч камера' }, warehouseId: 'cold' },
+  { id: 'ing6', code: 'БР-01', name: { ru: 'Кофе зерновой Arabica', ky: 'Арабика кофе даны' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 7.0, minStock: 3, costPerUnit: 1600, warehouse: { ru: 'Склад бара', ky: 'Бар кампасы' }, warehouseId: 'bar' },
+  { id: 'ing7', code: 'БР-02', name: { ru: 'Облепиха свежемороженая', ky: 'Тоңдурулган чычырканак' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 2.1, minStock: 3, costPerUnit: 380, warehouse: { ru: 'Склад бара', ky: 'Бар кампасы' }, warehouseId: 'bar' },
+  { id: 'ing8', code: 'БР-03', name: { ru: 'Сиропы барные (ассорти)', ky: 'Бар сироптору' }, unit: { ru: 'л', ky: 'л' }, inStock: 12.0, minStock: 4, costPerUnit: 650, warehouse: { ru: 'Склад бара', ky: 'Бар кампасы' }, warehouseId: 'bar' },
+  { id: 'ing9', code: 'ВП-01', name: { ru: 'Мука пшеничная в/с', ky: 'Жогорку сорт ун' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 45.0, minStock: 15, costPerUnit: 68, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery' },
+  { id: 'ing10', code: 'ВП-02', name: { ru: 'Масло сливочное 82.5%', ky: 'Сары май 82.5%' }, unit: { ru: 'кг', ky: 'кг' }, inStock: 11.5, minStock: 5, costPerUnit: 790, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery' },
+  { id: 'ing11', code: 'ВП-03', name: { ru: 'Самса слоёная (готовая партия)', ky: 'Каттама самса (даяр партия)' }, unit: { ru: 'шт.', ky: 'даана' }, inStock: 100, minStock: 30, costPerUnit: 62, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery' },
+  { id: 'ing12', code: 'ВП-04', name: { ru: 'Круассаны миндальные (партия)', ky: 'Бадам круассаны (партия)' }, unit: { ru: 'шт.', ky: 'даана' }, inStock: 40, minStock: 15, costPerUnit: 115, warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' }, warehouseId: 'bakery' },
 ];
 
 export const SEED_TECHCARDS: TechCard[] = [
@@ -1109,7 +1083,6 @@ export const SEED_STOCK_DOCS: StockDocument[] = [
     number: 'ПН-0084',
     type: 'receipt',
     warehouse: { ru: 'Основная кухня', ky: 'Негизги ашкана' },
-    branchId: 'br_main',
     date: '20.11.2026',
     itemsCount: 8,
     totalAmount: 48600,
@@ -1121,7 +1094,6 @@ export const SEED_STOCK_DOCS: StockDocument[] = [
     number: 'ВП-0019',
     type: 'production',
     warehouse: { ru: 'Склад выпечки', ky: 'Наабайкана кампасы' },
-    branchId: 'br_main',
     date: '20.11.2026',
     itemsCount: 100,
     totalAmount: 6200,
@@ -1134,7 +1106,6 @@ export const SEED_STOCK_DOCS: StockDocument[] = [
     number: 'СП-0031',
     type: 'writeoff',
     warehouse: { ru: 'Склад бара', ky: 'Бар кампасы' },
-    branchId: 'br_main',
     date: '19.11.2026',
     itemsCount: 3,
     totalAmount: 2450,
@@ -1146,7 +1117,6 @@ export const SEED_STOCK_DOCS: StockDocument[] = [
     number: 'ИН-0012',
     type: 'inventory',
     warehouse: { ru: 'Холодильная камера', ky: 'Муздаткыч камера' },
-    branchId: 'br_main',
     date: '20.11.2026',
     itemsCount: 14,
     totalAmount: 92400,

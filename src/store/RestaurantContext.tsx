@@ -3,8 +3,6 @@ import {
   AutoRule,
   BanquetDeal,
   BanquetStage,
-  BranchDef,
-  BranchId,
   CashDrawerOp,
   CashShift,
   CheckLineSnapshot,
@@ -63,7 +61,6 @@ import {
   SEED_ALERTS,
   SEED_AUTO_RULES,
   SEED_BANQUETS,
-  SEED_BRANCHES,
   SEED_CAMPAIGNS,
   SEED_CASH_OPS,
   SEED_CATEGORIES,
@@ -223,8 +220,7 @@ interface RestaurantContextType {
   markAlertRead: (id: string) => void;
   markAllAlertsRead: () => void;
 
-  // Inventory, Branches, Tech Cards & Suppliers
-  branches: BranchDef[];
+  // Inventory, Tech Cards & Suppliers
   ingredients: IngredientStock[];
   techCards: TechCard[];
   stockDocs: StockDocument[];
@@ -232,14 +228,6 @@ interface RestaurantContextType {
   addTechCardIngredient: (tcId: string, ingredientId: string, grossQty: number) => void;
   addStockDocument: (doc: Omit<StockDocument, 'id'>) => void;
   toggleStockDocStatus: (docId: string) => void;
-  produceAndTransferBatch: (params: {
-    ingredientId: string;
-    sourceBranchId: BranchId;
-    targetBranchId: BranchId;
-    producedQty: number;
-    transferQty: number;
-    note?: string;
-  }) => void;
   addSupplier: (s: Omit<SupplierItem, 'id'>) => void;
   orderFromSupplier: (supplierId: string) => void;
 
@@ -341,7 +329,6 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [guestInbox, setGuestInbox] = useState<GuestInboxThread[]>(SEED_GUEST_INBOX);
   const [alerts, setAlerts] = useState<RestaurantAlert[]>(SEED_ALERTS);
 
-  const [branches] = useState<BranchDef[]>(SEED_BRANCHES);
   const [ingredients, setIngredients] = useState<IngredientStock[]>(SEED_INGREDIENTS);
   const [techCards, setTechCards] = useState<TechCard[]>(SEED_TECHCARDS);
   const [stockDocs, setStockDocs] = useState<StockDocument[]>(SEED_STOCK_DOCS);
@@ -816,7 +803,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       };
     });
 
-    // Deduct stock ingredients using TechCards for main branch & log StockDocument
+    // Deduct stock ingredients using TechCards & log StockDocument
     const usageMap = new Map<string, number>();
     order.items.forEach((it) => {
       const tc = techCards.find((t) => t.dishId === it.dishId);
@@ -859,7 +846,6 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           number: `СЧ-${String(100 + prev.length).padStart(4, '0')}`,
           type: 'check_deduction',
           warehouse: { ru: 'Автосписание по чеку', ky: 'Чек боюнча эсептен чыгаруу' },
-          branchId: 'br_main',
           date: '20.11.2026',
           itemsCount: usageMap.size,
           totalAmount: Math.round(deductedCost),
@@ -1128,111 +1114,6 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     );
   };
 
-  const produceAndTransferBatch = ({
-    ingredientId,
-    sourceBranchId,
-    targetBranchId,
-    producedQty,
-    transferQty,
-    note,
-  }: {
-    ingredientId: string;
-    sourceBranchId: BranchId;
-    targetBranchId: BranchId;
-    producedQty: number;
-    transferQty: number;
-    note?: string;
-  }) => {
-    const srcItem = ingredients.find((i) => i.id === ingredientId);
-    if (!srcItem) return;
-    const prod = Math.max(0, producedQty);
-    const tr = Math.max(0, transferQty);
-    const srcBranch = branches.find((b) => b.id === sourceBranchId);
-    const dstBranch = branches.find((b) => b.id === targetBranchId);
-
-    setIngredients((prev) => {
-      const updated = prev.map((ing) =>
-        ing.id === ingredientId
-          ? { ...ing, inStock: Math.max(0, Number((ing.inStock + prod - tr).toFixed(2))) }
-          : ing
-      );
-      if (tr <= 0 || sourceBranchId === targetBranchId) return updated;
-
-      const existingTarget = updated.find(
-        (ing) =>
-          ing.branchId === targetBranchId &&
-          tx(ing.name, 'ru') === tx(srcItem.name, 'ru') &&
-          ing.warehouseId === srcItem.warehouseId
-      );
-      if (existingTarget) {
-        return updated.map((ing) =>
-          ing.id === existingTarget.id ? { ...ing, inStock: Number((ing.inStock + tr).toFixed(2)) } : ing
-        );
-      }
-      return [
-        ...updated,
-        {
-          ...srcItem,
-          id: `ing-tr-${Date.now()}`,
-          code: `${srcItem.code}-${targetBranchId === 'br_south' ? 'Ю' : targetBranchId === 'br_osh' ? 'О' : 'Ц'}`,
-          branchId: targetBranchId,
-          inStock: tr,
-        },
-      ];
-    });
-
-    const docsToAdd: StockDocument[] = [];
-    if (prod > 0) {
-      docsToAdd.push({
-        id: `sd-prod-${Date.now()}`,
-        number: `ВП-${String(20 + stockDocs.length).padStart(4, '0')}`,
-        type: 'production',
-        warehouse: srcItem.warehouse,
-        branchId: sourceBranchId,
-        date: '20.11.2026',
-        itemsCount: prod,
-        totalAmount: Math.round(prod * srcItem.costPerUnit),
-        status: 'conducted',
-        responsible: actorName,
-        note: note
-          ? note
-          : {
-              ru: `Выпуск: ${tx(srcItem.name, 'ru')} (+${prod} ${tx(srcItem.unit, 'ru')})`,
-              ky: `Чыгаруу: ${tx(srcItem.name, 'ky')} (+${prod})`,
-            },
-      });
-    }
-    if (tr > 0 && sourceBranchId !== targetBranchId) {
-      docsToAdd.push({
-        id: `sd-tr-${Date.now() + 1}`,
-        number: `ПР-${String(40 + stockDocs.length).padStart(4, '0')}`,
-        type: 'transfer',
-        warehouse: srcItem.warehouse,
-        branchId: sourceBranchId,
-        targetBranchId,
-        targetWarehouse: dstBranch?.name,
-        date: '20.11.2026',
-        itemsCount: tr,
-        totalAmount: Math.round(tr * srcItem.costPerUnit),
-        status: 'conducted',
-        responsible: actorName,
-        note: {
-          ru: `${tx(srcBranch?.name ?? '', 'ru')} → ${tx(dstBranch?.name ?? '', 'ru')}: ${tx(srcItem.name, 'ru')} (${tr} ${tx(srcItem.unit, 'ru')})`,
-          ky: `${tx(srcBranch?.name ?? '', 'ky')} → ${tx(dstBranch?.name ?? '', 'ky')}: ${tr}`,
-        },
-      });
-    }
-    if (docsToAdd.length > 0) {
-      setStockDocs((prev) => [...docsToAdd, ...prev]);
-    }
-    if (hardwareSettings.whatsappAutoNotify.branchTransfer) {
-      dispatchWhatsApp(
-        'Филиалы / Партия',
-        `Партия: ${tx(srcItem.name, 'ru')} — произведено ${prod}, передано ${tr} ${tx(srcItem.unit, 'ru')} (${tx(srcBranch?.name ?? '', 'ru')} → ${tx(dstBranch?.name ?? '', 'ru')}). Отв.: ${actorName}`
-      );
-    }
-  };
-
   const addSupplier = (s: Omit<SupplierItem, 'id'>) => {
     setSuppliers((prev) => [...prev, { ...s, id: `sup-${Date.now()}` }]);
   };
@@ -1466,7 +1347,6 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         convertInboxToDelivery,
         markAlertRead,
         markAllAlertsRead,
-        branches,
         ingredients,
         techCards,
         stockDocs,
@@ -1474,7 +1354,6 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         addTechCardIngredient,
         addStockDocument,
         toggleStockDocStatus,
-        produceAndTransferBatch,
         addSupplier,
         orderFromSupplier,
         guests,
