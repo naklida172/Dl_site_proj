@@ -5,13 +5,42 @@
 | **Document Type** | Release History ([Keep a Changelog](https://keepachangelog.com/en/1.0.0/)) |
 | **Project** | `restaurant-crm-prototype` |
 | **Version** | `1.0.0` |
-| **Last Updated** | `2026-12-06` |
+| **Last Updated** | `2026-12-15` |
 | **Audience** | All Stakeholders, Engineers, Release Maintainers |
 | **Status** | Active |
 
 ---
 
-## [Unreleased] — 2026-12-06
+## [Unreleased] — 2026-12-15
+
+### Added
+- **Starter Unit Testing Suite (`tests/` & Vitest)**:
+  - Configured Vitest (`vitest` in `devDependencies`, `"test": "vitest run"`, `"test:watch": "vitest"` in `package.json`).
+  - Added beginner unit tests in `tests/` (`dateTime.test.ts`, `orderMath.test.ts`, `permissions.test.ts`, `translations.test.ts`) plus `tests/README.md`.
+- **Table/Guest Split, Order Merge, Accounts & Cashflow Upgrades**:
+  - Guest-seat and item-quantity partial payments with `previousPaidItems`/`previousPaidTotal` tracking on receipts, order merging into target tables, per-dish editing (`editedAt`/`editedBy`), creator/closer tracking (`createdBy`/`closedBy`), and table CRUD management (`FloorManageTablesTab.tsx`).
+  - Full account PIN login & registration (`AccountAuthModal.tsx`), account approval/blocking, PIN resets, and 14-permission RBAC matrix (`StaffAccountsTab.tsx`).
+  - Deep daily & per-dish P&L (`DailyStatsTab.tsx`), ingredient-level check breakdowns, stock movement logs (`WarehousesTab.tsx`, `StockDocsTab.tsx`), and expense cashflow (`CashflowTab.tsx`).
+
+### Changed (Refactor & Optimization)
+- Extracted pure utility modules (`src/utils/dateTime.ts`, `src/utils/orderMath.ts`, `src/utils/inventoryMath.ts`, `src/utils/permissions.ts`) and shared UI modals/filters (`src/components/Modules/shared/`).
+- Split large module files into focused per-tab subcomponents under `src/components/Modules/{Floor,Pos,Inventory,Reports}/`.
+- Hardened `RestaurantContext.tsx` with live refs, monotonic sequence counters, pure inventory deduction calculations, memoized context value, and `markShiftChatRead`.
+
+### Fixed
+- Eliminated React state-updater side effects during ingredient deduction, fixed `voidClosedCheck` synchronization across archive/drawer/shift metrics, separated procurement purchases from `OpEx` in Daily P&L, added RBAC/self-lockout guards and PIN regex validation, fixed `Modal.tsx` scroll lock/Escape stack/drag backdrop handling, aligned seed data to `2026-12-15` / `15.12.2026`, updated `OperationsModule` calendar to December 2026, and added missing CSS tokens (`.filter-pills`, `--success`, `--warning`, `--danger`) and `@media print` height rules.
+
+---
+
+## Commits `edfa6ce`, `2b43eb1`, `2430872`, `8b6039d` — Feature Milestones
+- **`edfa6ce`**: Order and delivery cancellation workflows with reasons and cancellation audit history.
+- **`2b43eb1`**: Manual warehouse transfers, adjustments, and bakery/bar inventory workflows.
+- **`2430872`**: Documentation updates (`docs/COMMIT_8b6039d_DOCUMENTATION.md`) and fixes to prior feature release.
+- **`8b6039d`**: Split payments (`cash` + `card` + `qr`), `0 сом` house comps, foreign guest tagging, dual-copy receipt printing & local `.txt`/PC archive, mute alert toggle, shared dual bakery cook mode, flagged dishes, synchronized Online Menu, and WhatsApp reporting center.
+
+---
+
+## [Mobile & PWA Baseline] — 2026-12-06
 
 ### Added (Mobile Web UI & Installable PWA)
 - **Mobile Navigation Shell (`src/components/Layout/AppShell.tsx`)**:

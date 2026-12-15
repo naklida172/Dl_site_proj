@@ -5,9 +5,9 @@
 | **Document Type** | Index / Documentation Hub |
 | **Project** | `restaurant-crm-prototype` (`Restaurant CRM — POS & Back`) |
 | **Version** | `1.0.0` |
-| **Last Updated** | `2026-12-06` |
+| **Last Updated** | `2026-12-15` |
 | **Audience** | Stakeholders, Restaurant Staff, Frontend Engineers, Release/DevOps |
-| **Status** | Active (Local — excluded from Git via `.gitignore`) |
+| **Status** | Active |
 
 > **Looking for the quick summary?** Read the **[Condensed Guide](./CONDENSED_GUIDE.md)** for a 2-minute plain-language overview of what this application does, how to run it, and where everything lives.
 
@@ -36,7 +36,12 @@ All documentation in `docs/` is structured according to the **Diátaxis** framew
 ## Documentation Catalog (Diátaxis Framework)
 
 ### Quick Overview (Executive & Onboarding Summary)
-- **[CONDENSED_GUIDE.md](./CONDENSED_GUIDE.md)** — Simple, scannable 2-minute overview covering purpose, commands, all 10 modules, desktop vs. mobile behavior, and project map.
+- **[CONDENSED_GUIDE.md](./CONDENSED_GUIDE.md)** — Simple, scannable 2–3 minute overview covering purpose, commands (`dev`, `build`, `test`), modules, desktop vs. mobile behavior, and project map.
+- **[RECENT_CHANGES_OVERVIEW.md](./RECENT_CHANGES_OVERVIEW.md)** — Complete summary of recent feature upgrades (split/merge, accounts/PIN/RBAC, deep checks, cashflow/P&L), modular refactor/optimizations, bug fixes, and the starter `tests/` suite.
+- **[COMMIT_8b6039d_DOCUMENTATION.md](./COMMIT_8b6039d_DOCUMENTATION.md)** — Detailed technical reference for split payments, house comps, bar/bakery warehouses, dual receipts, WhatsApp, and online menu.
+
+### Testing
+- **[../tests/README.md](../tests/README.md)** — Starter Vitest unit testing guide (`npm test`, `npm run test:watch`) and starter test files covering date helpers, order math, permissions, and formatting.
 
 ### Tutorials (Learning-Oriented)
 - **[GETTING_STARTED.md](./GETTING_STARTED.md)** — Prerequisites, installation, npm scripts (`dev`, `build`, `preview`, `deploy`), dependency inventory, local mobile/PWA testing, and troubleshooting.

@@ -1,6 +1,6 @@
 # Restaurant CRM — Condensed Guide (Quick Overview)
 
-> **Reading time:** ~2 minutes · **Project:** `restaurant-crm-prototype` (`v1.0.0`) · **Full Index:** [README.md](./README.md)
+> **Reading time:** ~2–3 minutes · **Project:** `restaurant-crm-prototype` (`v1.0.0`) · **Full Index:** [README.md](./README.md) · **Recent Changes:** [RECENT_CHANGES_OVERVIEW.md](./RECENT_CHANGES_OVERVIEW.md)
 
 ---
 
@@ -15,7 +15,8 @@
 ```bash
 npm install        # 1. Install dependencies (first time only)
 npm run dev        # 2. Start local dev server at http://localhost:5173
-npm run build      # 3. Type-check and build production files into dist/
+npm test           # 3. Run starter Vitest unit tests
+npm run build      # 4. Type-check and build production files into dist/
 ```
 
 To preview the production build locally (required to test PWA offline caching):
@@ -38,8 +39,8 @@ npm run deploy
 
 | Module | What It Does |
 | --- | --- |
-| **План зала** (`floor`) | Interactive floor map (Main Hall, Terrace & VIP), live table statuses, reservation log, and guest booking widget. |
-| **Касса и Заказы** (`pos`) | Order terminal with guest seats (`Г1`–`Г8`), courses, modifiers, table transfers, split checks, prechecks, payments, and refunds. |
+| **План зала** (`floor`) | Interactive floor map (Main Hall, Terrace & VIP), table CRUD management, live statuses, House Comp / Foreign table open buttons, reservations, and booking widget. |
+| **Касса и Заказы** (`pos`) | Table-grouped orders, guest seats (`Г1`–`Г8`), partial split checkout & order merging, per-dish editing, dual-copy thermal receipts, previously paid summaries, and local archive. |
 | **Кухня (KDS)** (`kitchen`) | Kitchen Display System tickets (`New → Cooking → Ready → Served`), print stations/backup printers, and portion stop-list. |
 | **Доставка** (`delivery`) | Delivery order tracking (`Accepted → Cooking → On Way → Delivered`), courier assignment, and delivery zones. |
 | **Чат и обращения** (`comms`) | Internal shift chat channels, guest inbox (WhatsApp/Instagram/Telegram) with 1-click convert to booking/delivery, and alerts. |
@@ -48,11 +49,11 @@ npm run deploy
 
 | Module | What It Does |
 | --- | --- |
-| **Справочник «Меню»** (`menu`) | Dishes, categories, modifier schemas, combo sets, and time-based price schedules. |
-| **Склад и техкарты** (`inventory`) | Technical recipe cards (Food Cost & margin), stock levels with low-stock alerts, stock documents, and supplier ordering. |
+| **Справочник «Меню»** (`menu`) | Dishes (full CRUD), categories, modifier schemas, combo sets, time-based price schedules, flagged dishes, and live Online Menu (`Редактор` / `Вид гостя`). |
+| **Склад и техкарты** (`inventory`) | Technical recipe cards, Bar/Bakery/Kitchen/Cold warehouses with inter-department transfers, stock movements, supplier orders, and cashflow expense tracking. |
 | **Гости и лояльность** (`guests`) | Guest CRM & loyalty tiers, discounts/surcharges, customer segments & campaigns, banquet Kanban pipeline, and NPS reviews. |
-| **Операции и авто** (`operations`) | Shift checklists & tasks, restaurant event calendar, automation triggers, external integrations, and SOP knowledge base. |
-| **Смены и отчёты** (`reports`) | Cash shift X/Z reports & cash drawer ops, OLAP analytics & ABC dish ranking, staff PINs/permissions, and weekly shift grid. |
+| **Операции и авто** (`operations`) | Shift checklists & tasks, December 2026 event calendar, automation triggers, external integrations, and SOP knowledge base. |
+| **Смены и отчёты** (`reports`) | Cash shift X/Z reports, OLAP & ABC ranking, Daily & Per-Dish P&L, audit journal, staff schedule, PIN accounts, and 14-permission RBAC matrix. |
 
 ---
 
@@ -75,27 +76,28 @@ npm run deploy
 │   ├── manifest.webmanifest      # App install metadata
 │   ├── sw.js                     # Offline service worker (cache: rcrm-pwa-v1)
 │   └── icons/                    # SVG + PNG (192, 512, maskable-512) app icons
+├── tests/                        # Starter Vitest unit tests (dateTime, orderMath, permissions, translations)
 └── src/
     ├── main.tsx                  # React root mount + production SW registration
-    ├── App.tsx                   # Module router + document lang/title sync
+    ├── App.tsx                   # Role-guarded module router + document lang/title sync
     ├── types/index.ts            # All TypeScript domain interfaces
-    ├── i18n/translations.ts      # RU/KY dictionary, module list, formatSom()
-    ├── data/mockData.ts          # Initial in-memory demo data (38 SEED_* exports)
+    ├── i18n/translations.ts      # RU/KY dictionary, module list, tx(), formatSom()
+    ├── data/mockData.ts          # Initial demo data (SEED_* exports, aligned to 2026-12-15)
+    ├── utils/                    # Pure helpers: dateTime, orderMath, inventoryMath, permissions, posHardware
     ├── store/RestaurantContext.tsx # Central React Context state + all business actions
     ├── hooks/                    # useIsMobile() and usePwaInstall()
-    ├── styles/theme.css          # Monochrome design system + responsive/mobile CSS
+    ├── styles/theme.css          # Monochrome design system + responsive/mobile/print CSS
     └── components/
-        ├── Layout/               # AppShell, Modal, Toast
-        └── Modules/              # 10 feature modules (*Module.tsx)
+        ├── Layout/               # AppShell, AccountAuthModal, Modal, Toast
+        └── Modules/              # 10 modules + sub-tabs under Floor/, Inventory/, Pos/, Reports/, shared/
 ```
 
 ---
 
 ## Important Prototype Notes
 
-- **In-memory state only**: All changes (new orders, checkouts, stop-list edits, new dishes) live in React state (`RestaurantContext`) and reset when you refresh the browser.
-- **No backend or login yet**: There is no server database or authentication; the active operator defaults to **Айжан Садыкова** on **Shift #42**.
-- **Not in Git**: This `docs/` folder is excluded from Git commits via `.gitignore`.
+- **Mostly in-memory state**: Orders, tables, and inventory edits live in React state (`RestaurantContext`) and reset on page refresh, while hardware settings, receipt archive, and staff accounts also sync with `localStorage`.
+- **PIN Login & Accounts**: Staff can switch roles or sign in via 4–6 digit PIN and submit new pending accounts (`AccountAuthModal`), approved under **Смены и отчёты → Аккаунты**. The default active operator is **Айжан Садыкова** on **Shift #42**.
 
 ---
 
