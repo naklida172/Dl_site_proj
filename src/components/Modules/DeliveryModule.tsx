@@ -14,6 +14,7 @@ export const DeliveryModule: React.FC = () => {
     deliveryOrders,
     couriers,
     deliveryZones,
+    currentStaff,
     addDeliveryOrder,
     advanceDeliveryOrder,
     cancelDeliveryOrder,
@@ -24,12 +25,17 @@ export const DeliveryModule: React.FC = () => {
   } = useRestaurant();
 
   const isMobile = useIsMobile();
+  const canCancelOrder = currentStaff.permissions.canCancelOrder;
+  const canManageLogistics =
+    currentStaff.permissions.canManageTables || currentStaff.permissions.canManageOnlineMenu;
+
+  const activeZones = deliveryZones.filter((z) => z.active);
   const [statusFilter, setStatusFilter] = useState<'all' | DeliveryStatus>('all');
   const [dlvModal, setDlvModal] = useState(false);
   const [cName, setCName] = useState('');
   const [cPhone, setCPhone] = useState('+996 555 ');
   const [cAddr, setCAddr] = useState('');
-  const [cZoneId, setCZoneId] = useState(deliveryZones[0]?.id ?? '');
+  const [cZoneId, setCZoneId] = useState(activeZones[0]?.id ?? deliveryZones[0]?.id ?? '');
   const [cItems, setCItems] = useState('');
   const [cAmount, setCAmount] = useState('1500');
   const [cancelDlvTarget, setCancelDlvTarget] = useState<DeliveryOrder | null>(null);
@@ -44,13 +50,31 @@ export const DeliveryModule: React.FC = () => {
         (!q ||
           d.number.toLowerCase().includes(q) ||
           d.clientName.toLowerCase().includes(q) ||
+          d.phone.toLowerCase().includes(q) ||
           d.address.toLowerCase().includes(q))
     );
 
     const handleCreateDlv = (e: React.FormEvent) => {
       e.preventDefault();
       if (!cName.trim() || !cAddr.trim()) return;
-      const zone = deliveryZones.find((z) => z.id === cZoneId) ?? deliveryZones[0];
+      const zone = activeZones.find((z) => z.id === cZoneId) ?? activeZones[0];
+      if (!zone) {
+        notify(lang === 'ru' ? 'Нет активных зон доставки' : 'Активдүү жеткирүү аймагы жок');
+        return;
+      }
+      const amount = Math.round(Number(cAmount));
+      if (!Number.isFinite(amount) || amount <= 0) {
+        notify(lang === 'ru' ? 'Укажите сумму заказа больше 0' : 'Сумма 0дөн чоң болушу керек');
+        return;
+      }
+      if (amount < zone.minOrder) {
+        notify(
+          lang === 'ru'
+            ? `Минимальная сумма для зоны «${tx(zone.name, lang)}»: ${formatSom(zone.minOrder)}`
+            : `Минималдуу сумма: ${formatSom(zone.minOrder)}`
+        );
+        return;
+      }
       addDeliveryOrder({
         clientName: cName.trim(),
         phone: cPhone.trim(),
@@ -58,10 +82,10 @@ export const DeliveryModule: React.FC = () => {
         zoneId: zone.id,
         zoneName: zone.name,
         itemsSummary: cItems.trim() || { ru: 'Сборный заказ с сайта', ky: 'Сайттан түзүлгөн буйрутма' },
-        amount: Number(cAmount) || 0,
+        amount,
         deliveryFee: zone.fee,
         paymentType: 'cash',
-        eta: '15:50',
+        eta: zone.avgEta,
       });
       setCName('');
       setCAddr('');
@@ -85,7 +109,17 @@ export const DeliveryModule: React.FC = () => {
               </button>
             ))}
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => setDlvModal(true)}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={activeZones.length === 0}
+            onClick={() => {
+              if (!activeZones.some((z) => z.id === cZoneId)) {
+                setCZoneId(activeZones[0]?.id ?? '');
+              }
+              setDlvModal(true);
+            }}
+          >
             <Plus size={15} />
             {lang === 'ru' ? 'Новый заказ доставки' : 'Жаңы жеткирүү'}
           </button>
@@ -140,17 +174,19 @@ export const DeliveryModule: React.FC = () => {
                 </select>
                 {d.status !== 'delivered' && d.status !== 'cancelled' && (
                   <>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      title={lang === 'ru' ? 'Отменить заказ доставки' : 'Жокко чыгаруу'}
-                      onClick={() => {
-                        setCancelDlvTarget(d);
-                        setCancelDlvReason('Клиент отменил заказ');
-                      }}
-                    >
-                      <XCircle size={13} />
-                    </button>
+                    {canCancelOrder && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        title={lang === 'ru' ? 'Отменить заказ доставки' : 'Жокко чыгаруу'}
+                        onClick={() => {
+                          setCancelDlvTarget(d);
+                          setCancelDlvReason('Клиент отменил заказ');
+                        }}
+                      >
+                        <XCircle size={13} />
+                      </button>
+                    )}
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => advanceDeliveryOrder(d.id)}>
                       <ArrowRight size={13} />
                       {lang === 'ru' ? 'Далее' : 'Кийинки'}
@@ -192,14 +228,16 @@ export const DeliveryModule: React.FC = () => {
               <div className="field">
                 <label>{lang === 'ru' ? 'Зона' : 'Аймак'}</label>
                 <select className="select" value={cZoneId} onChange={(e) => setCZoneId(e.target.value)}>
-                  {deliveryZones.map((z) => (
-                    <option key={z.id} value={z.id}>{tx(z.name, lang)} ({formatSom(z.fee)})</option>
+                  {activeZones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {tx(z.name, lang)} ({formatSom(z.fee)}, мин. {formatSom(z.minOrder)})
+                    </option>
                   ))}
                 </select>
               </div>
               <div className="field">
                 <label>{tx(UI.common.sum, lang)} (сом)</label>
-                <input className="input" type="number" value={cAmount} onChange={(e) => setCAmount(e.target.value)} />
+                <input className="input" type="number" min={0} required value={cAmount} onChange={(e) => setCAmount(e.target.value)} />
               </div>
             </div>
             <div className="field">
@@ -264,39 +302,62 @@ export const DeliveryModule: React.FC = () => {
   }
 
   if (activeTab === 'couriers') {
+    const filteredCouriers = couriers.filter(
+      (c) =>
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q) ||
+        tx(c.vehicle, lang).toLowerCase().includes(q)
+    );
     return (
       <div className="cards-grid">
-        {couriers.map((c) => (
-          <div key={c.id} className="card card-pad">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <span className={`pill ${c.available ? 'pill-dark' : ''}`}>
-                {c.available ? (lang === 'ru' ? 'На линии' : 'Линияда') : (lang === 'ru' ? 'Занят / Пауза' : 'Тыныгууда')}
-              </span>
-              <button type="button" className={`switch-btn ${c.available ? 'on' : ''}`} onClick={() => toggleCourierAvail(c.id)}>
-                <span className="switch-thumb" />
-              </button>
+        {filteredCouriers.map((c) => {
+          const liveActive = deliveryOrders.filter(
+            (d) => d.courierId === c.id && d.status !== 'delivered' && d.status !== 'cancelled'
+          ).length;
+          return (
+            <div key={c.id} className="card card-pad">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <span className={`pill ${c.available ? 'pill-dark' : ''}`}>
+                  {c.available ? (lang === 'ru' ? 'На линии' : 'Линияда') : (lang === 'ru' ? 'Занят / Пауза' : 'Тыныгууда')}
+                </span>
+                <button
+                  type="button"
+                  disabled={!canManageLogistics}
+                  className={`switch-btn ${c.available ? 'on' : ''}`}
+                  onClick={() => canManageLogistics && toggleCourierAvail(c.id)}
+                >
+                  <span className="switch-thumb" />
+                </button>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>{c.name}</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 3 }}>{tx(c.vehicle, lang)}</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>{c.phone}</div>
+              <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+                {lang === 'ru' ? 'Активных доставок' : 'Активдүү жеткирүү'}: <strong>{liveActive}</strong>
+              </div>
             </div>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{c.name}</div>
-            <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 3 }}>{tx(c.vehicle, lang)}</div>
-            <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>{c.phone}</div>
-            <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12 }}>
-              {lang === 'ru' ? 'Активных доставок' : 'Активдүү жеткирүү'}: <strong>{c.activeOrders}</strong>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     );
   }
 
   // Zones tab
+  const filteredZones = deliveryZones.filter((z) => !q || tx(z.name, lang).toLowerCase().includes(q));
   if (isMobile) {
     return (
       <div className="mobile-record-list">
-        {deliveryZones.map((z) => (
+        {filteredZones.map((z) => (
           <div key={z.id} className="mobile-record-card">
             <div className="mobile-record-head">
               <strong style={{ fontSize: 14.5 }}>{tx(z.name, lang)}</strong>
-              <button type="button" className={`switch-btn ${z.active ? 'on' : ''}`} onClick={() => toggleDeliveryZone(z.id)}>
+              <button
+                type="button"
+                disabled={!canManageLogistics}
+                className={`switch-btn ${z.active ? 'on' : ''}`}
+                onClick={() => canManageLogistics && toggleDeliveryZone(z.id)}
+              >
                 <span className="switch-thumb" />
               </button>
             </div>
@@ -324,14 +385,19 @@ export const DeliveryModule: React.FC = () => {
           </tr>
         </thead>
         <tbody>
-          {deliveryZones.map((z) => (
+          {filteredZones.map((z) => (
             <tr key={z.id}>
               <td style={{ fontWeight: 600 }}>{tx(z.name, lang)}</td>
               <td>{formatSom(z.minOrder)}</td>
               <td><strong>{formatSom(z.fee)}</strong></td>
               <td>{z.avgEta}</td>
               <td>
-                <button type="button" className={`switch-btn ${z.active ? 'on' : ''}`} onClick={() => toggleDeliveryZone(z.id)}>
+                <button
+                  type="button"
+                  disabled={!canManageLogistics}
+                  className={`switch-btn ${z.active ? 'on' : ''}`}
+                  onClick={() => canManageLogistics && toggleDeliveryZone(z.id)}
+                >
                   <span className="switch-thumb" />
                 </button>
               </td>

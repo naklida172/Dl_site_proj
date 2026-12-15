@@ -3,6 +3,7 @@ import { ArrowLeft, Bike, CalendarPlus, CheckCheck, MessageCircle, Phone, Send, 
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
+import { isModuleAllowed } from '../../utils/permissions';
 
 export const CommsModule: React.FC = () => {
   const {
@@ -21,6 +22,7 @@ export const CommsModule: React.FC = () => {
     whatsappLogs,
     dispatchWhatsApp,
     sendShiftChatMessage,
+    markShiftChatRead,
     replyGuestInbox,
     convertInboxToReservation,
     convertInboxToDelivery,
@@ -44,9 +46,29 @@ export const CommsModule: React.FC = () => {
   const [waCustomMsg, setWaCustomMsg] = useState('');
 
   const q = searchQuery.trim().toLowerCase();
+  const canManageWhatsApp =
+    currentStaff.permissions.canViewFinancials || currentStaff.permissions.canManageAccounts;
+  const activeChannel = shiftChats.find((c) => c.id === selectedChannelId) ?? shiftChats[0];
+
+  useEffect(() => {
+    if (
+      activeTab === 'shift_chat' &&
+      activeChannel &&
+      activeChannel.unread > 0 &&
+      (!isMobile || mobileView === 'thread')
+    ) {
+      markShiftChatRead(activeChannel.id);
+    }
+  }, [activeTab, activeChannel, isMobile, mobileView, markShiftChatRead]);
 
   if (activeTab === 'shift_chat') {
-    const activeChannel = shiftChats.find((c) => c.id === selectedChannelId) ?? shiftChats[0];
+    if (!activeChannel) {
+      return (
+        <div className="empty-state">
+          {lang === 'ru' ? 'Каналы чата смены не найдены' : 'Нөөмөт чат каналдары табылган жок'}
+        </div>
+      );
+    }
     const quickPhrases =
       lang === 'ru'
         ? ['Нужен менеджер в зал', 'Пречек готов', 'Блюдо поставлено на стоп']
@@ -54,7 +76,7 @@ export const CommsModule: React.FC = () => {
 
     const handleSend = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!chatDraft.trim() || !activeChannel) return;
+      if (!chatDraft.trim()) return;
       sendShiftChatMessage(activeChannel.id, chatDraft.trim());
       setChatDraft('');
     };
@@ -70,6 +92,7 @@ export const CommsModule: React.FC = () => {
               className={`rail-item ${ch.id === activeChannel.id ? 'active' : ''}`}
               onClick={() => {
                 setSelectedChannelId(ch.id);
+                markShiftChatRead(ch.id);
                 if (isMobile) setMobileView('thread');
               }}
             >
@@ -185,33 +208,36 @@ export const CommsModule: React.FC = () => {
 
     const inboxListCard = (
       <div className="card" style={{ overflow: 'hidden' }}>
-        {filteredInbox.map((th) => (
-          <button
-            key={th.id}
-            type="button"
-            onClick={() => {
-              setSelectedInboxId(th.id);
-              if (isMobile) setMobileView('thread');
-            }}
-            style={{
-              width: '100%',
-              padding: '12px 14px',
-              border: 'none',
-              borderBottom: '1px solid var(--border)',
-              background: activeThread?.id === th.id ? 'var(--bg-well)' : 'transparent',
-              textAlign: 'left',
-              cursor: 'pointer',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <strong>{th.guestName}</strong>
-              <span className="pill">{th.channel}</span>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--ink-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {tx(th.messages[th.messages.length - 1].text, lang)}
-            </div>
-          </button>
-        ))}
+        {filteredInbox.map((th) => {
+          const lastMsg = th.messages[th.messages.length - 1];
+          return (
+            <button
+              key={th.id}
+              type="button"
+              onClick={() => {
+                setSelectedInboxId(th.id);
+                if (isMobile) setMobileView('thread');
+              }}
+              style={{
+                width: '100%',
+                padding: '12px 14px',
+                border: 'none',
+                borderBottom: '1px solid var(--border)',
+                background: activeThread?.id === th.id ? 'var(--bg-well)' : 'transparent',
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <strong>{th.guestName}</strong>
+                <span className="pill">{th.channel}</span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {lastMsg ? tx(lastMsg.text, lang) : tx(UI.common.noData, lang)}
+              </div>
+            </button>
+          );
+        })}
       </div>
     );
 
@@ -236,6 +262,9 @@ export const CommsModule: React.FC = () => {
             <button
               type="button"
               className="btn btn-sm"
+              disabled={
+                activeThread.status === 'converted' || !isModuleAllowed(currentStaff.roleKey, 'floor')
+              }
               onClick={() => {
                 convertInboxToReservation(activeThread.id);
                 notify(lang === 'ru' ? 'Обращение переведено в бронь стола' : 'Кайрылуу стол бронго өткөрүлдү');
@@ -247,6 +276,9 @@ export const CommsModule: React.FC = () => {
             <button
               type="button"
               className="btn btn-sm btn-primary"
+              disabled={
+                activeThread.status === 'converted' || !isModuleAllowed(currentStaff.roleKey, 'delivery')
+              }
               onClick={() => {
                 convertInboxToDelivery(activeThread.id);
                 notify(lang === 'ru' ? 'Обращение оформлено как заказ доставки' : 'Жеткирүү буйрутмасы түзүлдү');
@@ -309,13 +341,14 @@ export const CommsModule: React.FC = () => {
 
   if (activeTab === 'whatsapp') {
     const totalShiftRev = cashShift.cashTotal + cashShift.cardTotal + cashShift.qrTotal + cashShift.bonusTotal;
-    const lowStockList = ingredients.filter((i) => i.inStock <= i.minStock);
+    const lowStockList = ingredients.filter((i) => i.inStock < i.minStock);
     const stopList = dishes.filter((d) => d.stopListed);
     const flaggedList = dishes.filter((d) => d.flagged);
 
     const triggerWhatsApp = (category: string, text: string) => {
       const url = dispatchWhatsApp(category, text);
       window.open(url, '_blank', 'noopener,noreferrer');
+      notify(lang === 'ru' ? 'Сообщение подготовлено для WhatsApp' : 'WhatsApp билдирүүсү даярдалды');
     };
 
     const autoItems: { key: keyof typeof hardwareSettings.whatsappAutoNotify; label: { ru: string; ky: string } }[] = [
@@ -351,6 +384,7 @@ export const CommsModule: React.FC = () => {
               </label>
               <input
                 className="input"
+                disabled={!canManageWhatsApp}
                 value={hardwareSettings.whatsappManagerPhone}
                 onChange={(e) => updateHardwareSettings({ whatsappManagerPhone: e.target.value })}
                 placeholder="+996555001122"
@@ -358,18 +392,20 @@ export const CommsModule: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() =>
-                  triggerWhatsApp(
-                    'Сводка смены',
-                    `Смена #${cashShift.shiftNumber}: выручка ${formatSom(totalShiftRev)} (${cashShift.checksCount} чеков), Дом (0 сом): ${cashShift.compChecksCount} чек., Иностранцы: ${cashShift.foreignChecksCount} чек.`
-                  )
-                }
-              >
-                <MessageCircle size={14} /> {lang === 'ru' ? 'Сводка смены' : 'Нөөмөт сводкасы'}
-              </button>
+              {canManageWhatsApp && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() =>
+                    triggerWhatsApp(
+                      'Сводка смены',
+                      `Смена #${cashShift.shiftNumber}: выручка ${formatSom(totalShiftRev)} (${cashShift.checksCount} чеков), Дом (0 сом): ${cashShift.compChecksCount} чек., Иностранцы: ${cashShift.foreignChecksCount} чек.`
+                    )
+                  }
+                >
+                  <MessageCircle size={14} /> {lang === 'ru' ? 'Сводка смены' : 'Нөөмөт сводкасы'}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -448,8 +484,10 @@ export const CommsModule: React.FC = () => {
                   <span style={{ fontSize: 13 }}>{tx(item.label, lang)}</span>
                   <button
                     type="button"
+                    disabled={!canManageWhatsApp}
                     className={`switch-btn ${active ? 'on' : ''}`}
                     onClick={() =>
+                      canManageWhatsApp &&
                       updateHardwareSettings({
                         whatsappAutoNotify: {
                           ...hardwareSettings.whatsappAutoNotify,
@@ -468,9 +506,17 @@ export const CommsModule: React.FC = () => {
 
         <div className="card card-pad">
           <strong style={{ fontSize: 14, display: 'block', marginBottom: 10 }}>
-            {lang === 'ru' ? `Журнал отправок WhatsApp (${whatsappLogs.length})` : `WhatsApp жөнөтүүлөр журналы (${whatsappLogs.length})`}
+            {lang === 'ru'
+              ? `Журнал отправок WhatsApp${canManageWhatsApp ? ` (${whatsappLogs.length})` : ''}`
+              : `WhatsApp жөнөтүүлөр журналы${canManageWhatsApp ? ` (${whatsappLogs.length})` : ''}`}
           </strong>
-          {whatsappLogs.length === 0 ? (
+          {!canManageWhatsApp ? (
+            <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+              {lang === 'ru'
+                ? 'Финансовый журнал отправок доступен ролям с доступом к финансам или аккаунтам.'
+                : 'Жөнөтүүлөр журналы каржы же аккаунт укугу бар ролдорго гана жеткиликтүү.'}
+            </div>
+          ) : whatsappLogs.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
               {lang === 'ru' ? 'Отправок пока не было — нажмите любую кнопку выше.' : 'Азырынча жөнөтүү жок.'}
             </div>
@@ -507,7 +553,12 @@ export const CommsModule: React.FC = () => {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {alerts
-          .filter((a) => !q || tx(a.title, lang).toLowerCase().includes(q))
+          .filter(
+            (a) =>
+              !q ||
+              tx(a.title, lang).toLowerCase().includes(q) ||
+              tx(a.source, lang).toLowerCase().includes(q)
+          )
           .map((al) => (
             <div
               key={al.id}
@@ -531,7 +582,7 @@ export const CommsModule: React.FC = () => {
               </div>
               {!al.read && (
                 <button type="button" className="btn btn-sm" onClick={() => markAlertRead(al.id)}>
-                  {tx(UI.common.close, lang)}
+                  {lang === 'ru' ? 'Прочитано' : 'Окулду'}
                 </button>
               )}
             </div>

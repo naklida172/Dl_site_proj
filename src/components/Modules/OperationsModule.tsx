@@ -4,6 +4,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { RestaurantEvent, ShiftTask, SopArticle } from '../../types';
+import { TODAY_DISPLAY } from '../../utils/dateTime';
 import { Modal } from '../Layout/Modal';
 
 export const OperationsModule: React.FC = () => {
@@ -18,6 +19,7 @@ export const OperationsModule: React.FC = () => {
     restIntegrations,
     sopArticles,
     staff,
+    currentStaff,
     toggleChecklistItem,
     addShiftTask,
     toggleShiftTask,
@@ -30,16 +32,19 @@ export const OperationsModule: React.FC = () => {
   } = useRestaurant();
 
   const isMobile = useIsMobile();
+  const canManageOps =
+    currentStaff.permissions.canManageAccounts || currentStaff.permissions.canManageOnlineMenu;
+
   const [taskModal, setTaskModal] = useState(false);
   const [tTitle, setTTitle] = useState('');
   const [tAssignee, setTAssignee] = useState(staff[0]?.name ?? 'Айжан Садыкова');
   const [tPrio, setTPrio] = useState<ShiftTask['priority']>('medium');
   const [tDue, setTDue] = useState('Сегодня, 18:00');
 
-  const [selectedDay, setSelectedDay] = useState<number>(20);
+  const [selectedDay, setSelectedDay] = useState<number>(15);
   const [evModal, setEvModal] = useState(false);
   const [evTitle, setEvTitle] = useState('');
-  const [evDay, setEvDay] = useState(20);
+  const [evDay, setEvDay] = useState(15);
   const [evTime, setEvTime] = useState('18:00');
   const [evType, setEvType] = useState<RestaurantEvent['type']>('banquet');
   const [evNote, setEvNote] = useState('');
@@ -255,14 +260,17 @@ export const OperationsModule: React.FC = () => {
 
   if (activeTab === 'calendar') {
     const weekdays = lang === 'ru' ? ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] : ['Дш', 'Шш', 'Шр', 'Бш', 'Жм', 'Иш', 'Жк'];
-    const daysInMonth = Array.from({ length: 30 }, (_, i) => i + 1);
-    const dayEvs = restEvents.filter((e) => e.day === selectedDay);
+    const daysInMonth = Array.from({ length: 31 }, (_, i) => i + 1);
+    const matchesEvQuery = (ev: RestaurantEvent) =>
+      !q || tx(ev.title, lang).toLowerCase().includes(q) || tx(ev.note, lang).toLowerCase().includes(q);
+    const dayEvs = restEvents.filter((e) => e.day === selectedDay && matchesEvQuery(e));
 
     const handleAddEvent = (e: React.FormEvent) => {
       e.preventDefault();
       if (!evTitle.trim()) return;
+      const safeDay = Math.min(31, Math.max(1, Math.round(Number(evDay) || 15)));
       addRestaurantEvent({
-        day: Number(evDay),
+        day: safeDay,
         time: evTime,
         title: evTitle.trim(),
         type: evType,
@@ -278,7 +286,7 @@ export const OperationsModule: React.FC = () => {
       <div>
         <div className="toolbar-row">
           <strong style={{ fontSize: 15 }}>
-            {lang === 'ru' ? 'Календарь зала, банкетов и поставок · Ноябрь 2026' : 'Зал, банкеттер жана жеткирүүлөр календары · Ноябрь 2026'}
+            {lang === 'ru' ? 'Календарь зала, банкетов и поставок · Декабрь 2026' : 'Зал, банкеттер жана жеткирүүлөр календары · Декабрь 2026'}
           </strong>
           <button type="button" className="btn btn-primary" onClick={() => { setEvDay(selectedDay); setEvModal(true); }}>
             <Plus size={15} />
@@ -296,12 +304,12 @@ export const OperationsModule: React.FC = () => {
               ))}
             </div>
             <div className="cal-grid">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={`e-${idx}`} className="cal-cell" style={{ background: 'var(--bg-surface-soft)', cursor: 'default' }} />
-              ))}
+              {/* Dec 1, 2026 is Tuesday -> 1 leading empty cell for Monday */}
+              <div className="cal-cell" style={{ background: 'var(--bg-surface-soft)', cursor: 'default' }} />
               {daysInMonth.map((day) => {
-                const evs = restEvents.filter((e) => e.day === day);
+                const evs = restEvents.filter((e) => e.day === day && matchesEvQuery(e));
                 const isSel = selectedDay === day;
+                const isToday = day === 15;
                 return (
                   <button
                     key={day}
@@ -321,9 +329,9 @@ export const OperationsModule: React.FC = () => {
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontSize: 12,
-                        fontWeight: day === 20 || isSel ? 700 : 500,
-                        background: day === 20 ? 'var(--accent)' : 'transparent',
-                        color: day === 20 ? 'var(--accent-fg)' : 'var(--ink-primary)',
+                        fontWeight: isToday || isSel ? 700 : 500,
+                        background: isToday ? 'var(--accent)' : 'transparent',
+                        color: isToday ? 'var(--accent-fg)' : 'var(--ink-primary)',
                       }}
                     >
                       {day}
@@ -348,7 +356,7 @@ export const OperationsModule: React.FC = () => {
 
           <div className="card card-pad">
             <h3 style={{ margin: '0 0 12px', fontSize: 14.5 }}>
-              {selectedDay}.11.2026 — {lang === 'ru' ? 'События дня' : 'Күндүн окуялары'}
+              {String(selectedDay).padStart(2, '0')}.12.2026 — {lang === 'ru' ? 'События дня' : 'Күндүн окуялары'}
             </h3>
             {dayEvs.length === 0 ? (
               <div style={{ color: 'var(--ink-muted)', padding: '16px 0' }}>
@@ -389,8 +397,8 @@ export const OperationsModule: React.FC = () => {
             </div>
             <div className="form-row-2">
               <div className="field">
-                <label>{lang === 'ru' ? 'День ноября' : 'Ноябрь күнү'}</label>
-                <input className="input" type="number" min={1} max={30} value={evDay} onChange={(e) => setEvDay(Number(e.target.value))} />
+                <label>{lang === 'ru' ? 'День декабря' : 'Декабрь күнү'}</label>
+                <input className="input" type="number" min={1} max={31} required value={evDay} onChange={(e) => setEvDay(Number(e.target.value))} />
               </div>
               <div className="field">
                 <label>{lang === 'ru' ? 'Время' : 'Убактысы'}</label>
@@ -419,9 +427,23 @@ export const OperationsModule: React.FC = () => {
   }
 
   if (activeTab === 'automation') {
+    const filteredRules = autoRules.filter(
+      (ar) =>
+        !q ||
+        tx(ar.trigger, lang).toLowerCase().includes(q) ||
+        tx(ar.action, lang).toLowerCase().includes(q)
+    );
+    const filteredIntegrations = restIntegrations.filter(
+      (ri) =>
+        !q ||
+        ri.name.toLowerCase().includes(q) ||
+        tx(ri.desc, lang).toLowerCase().includes(q) ||
+        tx(ri.category, lang).toLowerCase().includes(q)
+    );
+
     const handleAddRule = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!rTrigger.trim() || !rAction.trim()) return;
+      if (!canManageOps || !rTrigger.trim() || !rAction.trim()) return;
       addAutoRule({ trigger: rTrigger.trim(), action: rAction.trim(), enabled: true });
       setRTrigger('');
       setRAction('');
@@ -432,23 +454,37 @@ export const OperationsModule: React.FC = () => {
     return (
       <div>
         <div className="toolbar-row">
-          <strong style={{ fontSize: 15 }}>
-            {lang === 'ru' ? 'Роботы и триггеры ресторана' : 'Ресторан роботтору жана триггерлери'}
-          </strong>
-          <button type="button" className="btn btn-primary" onClick={() => setRuleModal(true)}>
-            <Plus size={15} />
-            {lang === 'ru' ? 'Добавить правило' : 'Эреже кошуу'}
-          </button>
+          <div>
+            <strong style={{ fontSize: 15 }}>
+              {lang === 'ru' ? 'Роботы и триггеры ресторана' : 'Ресторан роботтору жана триггерлери'}
+            </strong>
+            {!canManageOps && (
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                {tx(UI.common.viewOnly, lang)}
+              </div>
+            )}
+          </div>
+          {canManageOps && (
+            <button type="button" className="btn btn-primary" onClick={() => setRuleModal(true)}>
+              <Plus size={15} />
+              {lang === 'ru' ? 'Добавить правило' : 'Эреже кошуу'}
+            </button>
+          )}
         </div>
 
         <div className="cards-grid" style={{ marginBottom: 20 }}>
-          {autoRules.map((ar) => (
+          {filteredRules.map((ar) => (
             <div key={ar.id} className="card card-pad">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <span className={`pill ${ar.enabled ? 'pill-dark' : ''}`}>
                   {ar.enabled ? tx(UI.common.active, lang) : tx(UI.common.inactive, lang)}
                 </span>
-                <button type="button" className={`switch-btn ${ar.enabled ? 'on' : ''}`} onClick={() => toggleAutoRule(ar.id)}>
+                <button
+                  type="button"
+                  disabled={!canManageOps}
+                  className={`switch-btn ${ar.enabled ? 'on' : ''}`}
+                  onClick={() => canManageOps && toggleAutoRule(ar.id)}
+                >
                   <span className="switch-thumb" />
                 </button>
               </div>
@@ -465,14 +501,16 @@ export const OperationsModule: React.FC = () => {
         </div>
 
         <div className="cards-grid">
-          {restIntegrations.map((ri) => (
+          {filteredIntegrations.map((ri) => (
             <div key={ri.id} className="card card-pad">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <span className="pill">{tx(ri.category, lang)}</span>
                 <button
                   type="button"
+                  disabled={!canManageOps}
                   className={`switch-btn ${ri.connected ? 'on' : ''}`}
                   onClick={() => {
+                    if (!canManageOps) return;
                     toggleRestIntegration(ri.id);
                     notify(ri.name);
                   }}
@@ -515,8 +553,14 @@ export const OperationsModule: React.FC = () => {
   // SOPs / Knowledge Base
   const handleAddSop = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!spTitle.trim() || !spBody.trim()) return;
-    addSopArticle({ title: spTitle.trim(), category: spCat, author: 'Айжан Садыкова', updatedAt: '20.11.2026', content: spBody.trim() });
+    if (!canManageOps || !spTitle.trim() || !spBody.trim()) return;
+    addSopArticle({
+      title: spTitle.trim(),
+      category: spCat,
+      author: currentStaff.name,
+      updatedAt: TODAY_DISPLAY,
+      content: spBody.trim(),
+    });
     setSpTitle('');
     setSpBody('');
     setSopModal(false);
@@ -529,25 +573,37 @@ export const OperationsModule: React.FC = () => {
         <strong style={{ fontSize: 15 }}>
           {lang === 'ru' ? 'Стандарты работы и регламенты (База знаний)' : 'Иштөө стандарттары (Билим базасы)'}
         </strong>
-        <button type="button" className="btn btn-primary" onClick={() => setSopModal(true)}>
-          <Plus size={15} />
-          {lang === 'ru' ? 'Добавить стандарт' : 'Стандарт кошуу'}
-        </button>
+        {canManageOps && (
+          <button type="button" className="btn btn-primary" onClick={() => setSopModal(true)}>
+            <Plus size={15} />
+            {lang === 'ru' ? 'Добавить стандарт' : 'Стандарт кошуу'}
+          </button>
+        )}
       </div>
 
       <div className="cards-grid">
         {sopArticles
-          .filter((a) => !q || tx(a.title, lang).toLowerCase().includes(q))
-          .map((art) => (
-            <div key={art.id} className="card card-pad" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span className="pill">{tx(art.category, lang)}</span>
-                  <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{art.updatedAt}</span>
+          .filter(
+            (a) =>
+              !q ||
+              tx(a.title, lang).toLowerCase().includes(q) ||
+              tx(a.content, lang).toLowerCase().includes(q) ||
+              tx(a.category, lang).toLowerCase().includes(q)
+          )
+          .map((art) => {
+            const body = tx(art.content, lang);
+            return (
+              <div key={art.id} className="card card-pad" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <span className="pill">{tx(art.category, lang)}</span>
+                    <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{art.updatedAt}</span>
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 6 }}>{tx(art.title, lang)}</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                    {body.length > 110 ? `${body.slice(0, 110)}...` : body}
+                  </div>
                 </div>
-                <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 6 }}>{tx(art.title, lang)}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{tx(art.content, lang).slice(0, 110)}...</div>
-              </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border)' }}>
                 <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{art.author}</span>
                 <button type="button" className="btn btn-sm" onClick={() => setReadSop(art)}>
@@ -556,7 +612,8 @@ export const OperationsModule: React.FC = () => {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
       </div>
 
       <Modal

@@ -33,6 +33,7 @@ export const MenuDirectoryModule: React.FC = () => {
 
   const isMobile = useIsMobile();
   const canEditMenu = currentStaff.permissions.canManageOnlineMenu;
+  const canEditStop = currentStaff.permissions.canEditStopList;
   const canSeeFlags = currentStaff.permissions.canViewFlaggedDishes;
 
   const [catFilter, setCatFilter] = useState<string>('all');
@@ -46,6 +47,7 @@ export const MenuDirectoryModule: React.FC = () => {
   const [dNameRu, setDNameRu] = useState('');
   const [dNameKy, setDNameKy] = useState('');
   const [dDescRu, setDDescRu] = useState('');
+  const [dDescKy, setDDescKy] = useState('');
   const [dWeight, setDWeight] = useState('300 г');
   const [dPrint, setDPrint] = useState('');
   const [dCatId, setDCatId] = useState(categories[0]?.id ?? 'cat_nat');
@@ -64,6 +66,7 @@ export const MenuDirectoryModule: React.FC = () => {
   const [cbName, setCbName] = useState('');
   const [cbPrice, setCbPrice] = useState('950');
   const [cbDesc, setCbDesc] = useState('');
+  const [cbDishIds, setCbDishIds] = useState<string[]>(() => dishes.slice(0, 2).map((d) => d.id));
 
   const q = searchQuery.trim().toLowerCase();
 
@@ -73,6 +76,7 @@ export const MenuDirectoryModule: React.FC = () => {
     setDNameRu('');
     setDNameKy('');
     setDDescRu('');
+    setDDescKy('');
     setDWeight('300 г');
     setDPrint('');
     setDCatId(catFilter !== 'all' ? catFilter : categories[0]?.id ?? 'cat_nat');
@@ -90,6 +94,7 @@ export const MenuDirectoryModule: React.FC = () => {
     setDNameRu(tx(d.name, 'ru'));
     setDNameKy(tx(d.name, 'ky'));
     setDDescRu(d.description ? tx(d.description, 'ru') : '');
+    setDDescKy(d.description && typeof d.description === 'object' ? d.description.ky : '');
     setDWeight(d.weight ?? '');
     setDPrint(tx(d.printName, 'ru'));
     setDCatId(d.categoryId);
@@ -103,14 +108,31 @@ export const MenuDirectoryModule: React.FC = () => {
 
   const handleSaveDish = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!dNameRu.trim()) return;
+    if (!canEditMenu || !dNameRu.trim()) return;
+    const parsedPrice = Number(dPrice);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      notify(lang === 'ru' ? 'Цена не может быть отрицательной' : 'Баасы терс болбошу керек');
+      return;
+    }
+
+    const upperPrint = (dPrint.trim() || dNameRu.trim()).toUpperCase();
+    const preservedPrintName =
+      editingDish && typeof editingDish.printName === 'object'
+        ? { ru: upperPrint, ky: editingDish.printName.ky }
+        : upperPrint;
+
+    const existingFlagKy =
+      editingDish?.flagNote && typeof editingDish.flagNote === 'object'
+        ? editingDish.flagNote.ky
+        : undefined;
+
     const payload: Omit<MenuDish, 'id'> = {
       code: dCode.trim() || String(700 + dishes.length),
       altCode: editingDish?.altCode ?? `NEW-${dishes.length + 1}`,
       categoryId: dCatId,
       name: { ru: dNameRu.trim(), ky: dNameKy.trim() || dNameRu.trim() },
-      printName: (dPrint.trim() || dNameRu.trim()).toUpperCase(),
-      price: Number(dPrice) || 0,
+      printName: preservedPrintName,
+      price: Math.round(parsedPrice),
       taxRate: editingDish?.taxRate ?? 12,
       stationId: dStation,
       modifierGroupIds: editingDish?.modifierGroupIds ?? [],
@@ -120,9 +142,20 @@ export const MenuDirectoryModule: React.FC = () => {
       classification: categories.find((c) => c.id === dCatId)?.name ?? '',
       onlineVisible: dOnlineVis,
       weight: dWeight.trim() || undefined,
-      description: dDescRu.trim() ? { ru: dDescRu.trim(), ky: dDescRu.trim() } : undefined,
+      description:
+        dDescRu.trim() || dDescKy.trim()
+          ? { ru: dDescRu.trim() || dDescKy.trim(), ky: dDescKy.trim() || dDescRu.trim() }
+          : undefined,
       flagged: canSeeFlags ? dFlagged : editingDish?.flagged,
-      flagNote: canSeeFlags && dFlagged ? { ru: dFlagNote.trim() || 'Отмечено на контроль', ky: dFlagNote.trim() || 'Көзөмөлгө алынды' } : editingDish?.flagNote,
+      flagNote:
+        canSeeFlags && dFlagged
+          ? {
+              ru: dFlagNote.trim() || 'Отмечено на контроль',
+              ky: existingFlagKy || dFlagNote.trim() || 'Көзөмөлгө алынды',
+            }
+          : canSeeFlags
+          ? undefined
+          : editingDish?.flagNote,
     };
 
     if (editingDish) {
@@ -192,9 +225,15 @@ export const MenuDirectoryModule: React.FC = () => {
             <input className="input" value={dNameKy} onChange={(e) => setDNameKy(e.target.value)} />
           </div>
         </div>
-        <div className="field">
-          <label>{lang === 'ru' ? 'Описание для онлайн-меню' : 'Онлайн-меню үчүн сүрөттөмө'}</label>
-          <input className="input" value={dDescRu} onChange={(e) => setDDescRu(e.target.value)} placeholder="Состав, подача..." />
+        <div className="form-row-2">
+          <div className="field">
+            <label>{lang === 'ru' ? 'Описание (RU)' : 'Сүрөттөмө (RU)'}</label>
+            <input className="input" value={dDescRu} onChange={(e) => setDDescRu(e.target.value)} placeholder="Состав, подача..." />
+          </div>
+          <div className="field">
+            <label>{lang === 'ru' ? 'Описание (КЫР)' : 'Сүрөттөмө (КЫР)'}</label>
+            <input className="input" value={dDescKy} onChange={(e) => setDDescKy(e.target.value)} placeholder="Курамы..." />
+          </div>
         </div>
         <div className="form-row-2">
           <div className="field">
@@ -209,7 +248,7 @@ export const MenuDirectoryModule: React.FC = () => {
         <div className="form-row-2">
           <div className="field">
             <label>{lang === 'ru' ? 'Цена (сом)' : 'Баасы (сом)'}</label>
-            <input className="input" type="number" value={dPrice} onChange={(e) => setDPrice(e.target.value)} />
+            <input className="input" type="number" min={0} required value={dPrice} onChange={(e) => setDPrice(e.target.value)} />
           </div>
           <div className="field">
             <label>{lang === 'ru' ? 'Станция печати' : 'Принтер цехи'}</label>
@@ -251,15 +290,17 @@ export const MenuDirectoryModule: React.FC = () => {
   // Online Menu Tab (Full Editor + Guest QR Preview)
   if (activeTab === 'online_menu') {
     const effectiveMode = canEditMenu ? onlineMode : 'guest';
-    const onlineDishes = dishes.filter((d) => {
+    const baseOnlineDishes = dishes.filter((d) => {
       if (effectiveMode === 'guest' && (d.onlineVisible === false || !d.active)) return false;
-      const catOk = catFilter === 'all' || d.categoryId === catFilter;
-      const qOk =
+      return (
         !q ||
         tx(d.name, lang).toLowerCase().includes(q) ||
-        (d.description ? tx(d.description, lang).toLowerCase().includes(q) : false);
-      return catOk && qOk;
+        (d.description ? tx(d.description, lang).toLowerCase().includes(q) : false)
+      );
     });
+    const onlineDishes = baseOnlineDishes.filter(
+      (d) => catFilter === 'all' || d.categoryId === catFilter
+    );
 
     return (
       <div>
@@ -330,7 +371,7 @@ export const MenuDirectoryModule: React.FC = () => {
             style={{ border: '1px solid var(--border)' }}
             onClick={() => setCatFilter('all')}
           >
-            {tx(UI.common.all, lang)} ({onlineDishes.length})
+            {tx(UI.common.all, lang)} ({baseOnlineDishes.length})
           </button>
           {categories.map((c) => (
             <button
@@ -374,17 +415,26 @@ export const MenuDirectoryModule: React.FC = () => {
                       className={`btn btn-sm ${d.onlineVisible !== false ? 'btn-primary' : ''}`}
                       onClick={() => {
                         toggleDishOnlineVisible(d.id);
-                        notify(d.onlineVisible !== false ? 'Скрыто из онлайн-меню' : 'Опубликовано в онлайн-меню');
+                        notify(
+                          d.onlineVisible !== false
+                            ? lang === 'ru'
+                              ? 'Скрыто из онлайн-меню'
+                              : 'Онлайн-менюдан жашырылды'
+                            : lang === 'ru'
+                            ? 'Опубликовано в онлайн-меню'
+                            : 'Онлайн-менюга жарыяланды'
+                        );
                       }}
                     >
                       {d.onlineVisible !== false ? (lang === 'ru' ? 'Онлайн: ВКЛ' : 'Онлайн: КҮЙҮК') : (lang === 'ru' ? 'Скрыто' : 'Жашыруун')}
                     </button>
                     <button
                       type="button"
+                      disabled={!canEditStop}
                       className={`btn btn-sm ${d.stopListed ? 'btn-primary' : ''}`}
-                      onClick={() => toggleDishStopList(d.id)}
+                      onClick={() => canEditStop && toggleDishStopList(d.id)}
                     >
-                      {d.stopListed ? 'Стоп-лист' : 'В наличии'}
+                      {d.stopListed ? 'Стоп-лист' : (lang === 'ru' ? 'В наличии' : 'Бар')}
                     </button>
                     <button type="button" className="btn btn-sm" onClick={() => openEditDish(d)}>
                       <Pencil size={12} /> {lang === 'ru' ? 'Изм.' : 'Өзг.'}
@@ -622,10 +672,22 @@ export const MenuDirectoryModule: React.FC = () => {
   }
 
   if (activeTab === 'modifiers') {
+    const filteredModGroups = modifierGroups.filter(
+      (g) =>
+        !q ||
+        tx(g.name, lang).toLowerCase().includes(q) ||
+        g.options.some((o) => tx(o.name, lang).toLowerCase().includes(q))
+    );
+
     const handleAddMod = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!mName.trim()) return;
-      addModifierOption(mGroupId, mName.trim(), Number(mPrice) || 0);
+      if (!canEditMenu || !mName.trim()) return;
+      const delta = Number(mPrice);
+      if (!Number.isFinite(delta) || delta < 0) {
+        notify(lang === 'ru' ? 'Надбавка не может быть отрицательной' : 'Кошумча терс болбошу керек');
+        return;
+      }
+      addModifierOption(mGroupId, mName.trim(), Math.round(delta));
       setMName('');
       setModModal(false);
       notify(lang === 'ru' ? 'Модификатор добавлен в схему' : 'Модификатор схемага кошулду');
@@ -646,7 +708,7 @@ export const MenuDirectoryModule: React.FC = () => {
         </div>
 
         <div className="cards-grid">
-          {modifierGroups.map((g) => (
+          {filteredModGroups.map((g) => (
             <div key={g.id} className="card card-pad">
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                 <span className={`pill ${g.required ? 'pill-dark' : 'pill-mid'}`}>
@@ -696,7 +758,7 @@ export const MenuDirectoryModule: React.FC = () => {
               </div>
               <div className="field">
                 <label>{lang === 'ru' ? 'Надбавка к цене (сом)' : 'Баа кошумчасы (сом)'}</label>
-                <input className="input" type="number" value={mPrice} onChange={(e) => setMPrice(e.target.value)} />
+                <input className="input" type="number" min={0} value={mPrice} onChange={(e) => setMPrice(e.target.value)} />
               </div>
             </div>
           </form>
@@ -706,12 +768,45 @@ export const MenuDirectoryModule: React.FC = () => {
   }
 
   if (activeTab === 'combos') {
+    const filteredCombos = combos.filter(
+      (c) =>
+        !q ||
+        tx(c.name, lang).toLowerCase().includes(q) ||
+        tx(c.description, lang).toLowerCase().includes(q)
+    );
+
+    const toggleComboDish = (dishId: string) => {
+      setCbDishIds((prev) =>
+        prev.includes(dishId) ? prev.filter((id) => id !== dishId) : [...prev, dishId]
+      );
+    };
+
     const handleAddCombo = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!cbName.trim()) return;
-      addComboSet(cbName.trim(), ['d1', 'd11'], Number(cbPrice) || 0, cbDesc.trim() || 'Специальный набор');
+      if (!canEditMenu || !cbName.trim()) return;
+      const priceVal = Number(cbPrice);
+      if (!Number.isFinite(priceVal) || priceVal < 0) {
+        notify(lang === 'ru' ? 'Цена набора не может быть отрицательной' : 'Баасы терс болбошу керек');
+        return;
+      }
+      if (cbDishIds.length === 0) {
+        notify(lang === 'ru' ? 'Выберите хотя бы одно блюдо для набора' : 'Жок дегенде бир тамак тандаңыз');
+        return;
+      }
+      const pickedNames = cbDishIds
+        .map((id) => dishes.find((d) => d.id === id))
+        .filter((d): d is MenuDish => Boolean(d))
+        .map((d) => tx(d.name, 'ru'))
+        .join(', ');
+      addComboSet(
+        cbName.trim(),
+        cbDishIds,
+        Math.round(priceVal),
+        cbDesc.trim() || pickedNames || 'Специальный набор'
+      );
       setCbName('');
       setCbDesc('');
+      setCbDishIds(dishes.slice(0, 2).map((d) => d.id));
       setCmbModal(false);
       notify(lang === 'ru' ? 'Комбо-набор создан' : 'Комбо топтом түзүлдү');
     };
@@ -731,7 +826,7 @@ export const MenuDirectoryModule: React.FC = () => {
         </div>
 
         <div className="cards-grid">
-          {combos.map((c) => (
+          {filteredCombos.map((c) => (
             <div key={c.id} className="card card-pad">
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                 <span className="pill pill-dark">{formatSom(c.price)}</span>
@@ -761,10 +856,49 @@ export const MenuDirectoryModule: React.FC = () => {
             </div>
             <div className="field">
               <label>{lang === 'ru' ? 'Цена набора (сом)' : 'Топтом баасы (сом)'}</label>
-              <input className="input" type="number" value={cbPrice} onChange={(e) => setCbPrice(e.target.value)} />
+              <input className="input" type="number" min={0} required value={cbPrice} onChange={(e) => setCbPrice(e.target.value)} />
             </div>
             <div className="field">
-              <label>{lang === 'ru' ? 'Состав' : 'Курамы'}</label>
+              <label>
+                {lang === 'ru'
+                  ? `Блюда в составе (${cbDishIds.length})`
+                  : `Курамындагы тамактар (${cbDishIds.length})`}
+              </label>
+              <div
+                style={{
+                  maxHeight: 160,
+                  overflowY: 'auto',
+                  border: '1px solid var(--border)',
+                  borderRadius: 8,
+                  padding: 8,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                {dishes.map((d) => {
+                  const checked = cbDishIds.includes(d.id);
+                  return (
+                    <label
+                      key={d.id}
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, cursor: 'pointer', fontSize: 12.5 }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleComboDish(d.id)}
+                        />
+                        {tx(d.name, lang)}
+                      </span>
+                      <span style={{ color: 'var(--ink-secondary)' }}>{formatSom(d.price)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="field">
+              <label>{lang === 'ru' ? 'Описание состава (опц.)' : 'Курамынын сүрөттөмөсү'}</label>
               <input className="input" value={cbDesc} onChange={(e) => setCbDesc(e.target.value)} />
             </div>
           </form>
@@ -774,10 +908,16 @@ export const MenuDirectoryModule: React.FC = () => {
   }
 
   // Price Schedules
+  const filteredSchedules = priceSchedules.filter(
+    (ps) =>
+      !q ||
+      tx(ps.name, lang).toLowerCase().includes(q) ||
+      tx(ps.type, lang).toLowerCase().includes(q)
+  );
   if (isMobile) {
     return (
       <div className="mobile-record-list">
-        {priceSchedules.map((ps) => (
+        {filteredSchedules.map((ps) => (
           <div key={ps.id} className="mobile-record-card">
             <div className="mobile-record-head">
               <div>
@@ -811,7 +951,7 @@ export const MenuDirectoryModule: React.FC = () => {
           </tr>
         </thead>
         <tbody>
-          {priceSchedules.map((ps) => (
+          {filteredSchedules.map((ps) => (
             <tr key={ps.id}>
               <td style={{ fontWeight: 600 }}>{tx(ps.name, lang)}</td>
               <td style={{ color: 'var(--ink-secondary)' }}>{tx(ps.type, lang)}</td>

@@ -1,8 +1,186 @@
-import { ClosedCheck, ForeignCurrency, HardwareSettings, Lang } from '../types';
+import {
+  ClosedCheck,
+  ForeignCurrency,
+  HardwareSettings,
+  Lang,
+  StaffMember,
+  StaffPermissions,
+  StaffRoleKey,
+} from '../types';
 import { UI, formatSom, tx } from '../i18n/translations';
 
 const ARCHIVE_STORAGE_KEY = 'rcrm_receipt_archive_v1';
 const HARDWARE_STORAGE_KEY = 'rcrm_hardware_settings_v1';
+const ACCOUNTS_STORAGE_KEY = 'rcrm_accounts_v2';
+const ACTIVE_ACCOUNT_KEY = 'rcrm_active_account_v2';
+
+export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = {
+  owner: {
+    canVoidCheck: true,
+    canCancelOrder: true,
+    canEditSentItems: true,
+    canApplyDiscount: true,
+    canEditStopList: true,
+    canCloseShift: true,
+    canViewFlaggedDishes: true,
+    canManageOnlineMenu: true,
+    canManageInventory: true,
+    canManageExpenses: true,
+    canManageTables: true,
+    canManageAccounts: true,
+    canViewFinancials: true,
+    canUseHouseComp: true,
+  },
+  admin: {
+    canVoidCheck: true,
+    canCancelOrder: true,
+    canEditSentItems: true,
+    canApplyDiscount: true,
+    canEditStopList: true,
+    canCloseShift: true,
+    canViewFlaggedDishes: true,
+    canManageOnlineMenu: true,
+    canManageInventory: true,
+    canManageExpenses: true,
+    canManageTables: true,
+    canManageAccounts: true,
+    canViewFinancials: true,
+    canUseHouseComp: true,
+  },
+  cashier: {
+    canVoidCheck: true,
+    canCancelOrder: true,
+    canEditSentItems: false,
+    canApplyDiscount: true,
+    canEditStopList: false,
+    canCloseShift: true,
+    canViewFlaggedDishes: false,
+    canManageOnlineMenu: false,
+    canManageInventory: false,
+    canManageExpenses: true,
+    canManageTables: false,
+    canManageAccounts: false,
+    canViewFinancials: true,
+    canUseHouseComp: true,
+  },
+  head_chef: {
+    canVoidCheck: false,
+    canCancelOrder: true,
+    canEditSentItems: true,
+    canApplyDiscount: false,
+    canEditStopList: true,
+    canCloseShift: false,
+    canViewFlaggedDishes: true,
+    canManageOnlineMenu: true,
+    canManageInventory: true,
+    canManageExpenses: false,
+    canManageTables: false,
+    canManageAccounts: false,
+    canViewFinancials: false,
+    canUseHouseComp: false,
+  },
+  waiter: {
+    canVoidCheck: false,
+    canCancelOrder: true,
+    canEditSentItems: false,
+    canApplyDiscount: false,
+    canEditStopList: false,
+    canCloseShift: false,
+    canViewFlaggedDishes: false,
+    canManageOnlineMenu: false,
+    canManageInventory: false,
+    canManageExpenses: false,
+    canManageTables: false,
+    canManageAccounts: false,
+    canViewFinancials: false,
+    canUseHouseComp: false,
+  },
+  bakery_cook: {
+    canVoidCheck: false,
+    canCancelOrder: false,
+    canEditSentItems: false,
+    canApplyDiscount: false,
+    canEditStopList: true,
+    canCloseShift: false,
+    canViewFlaggedDishes: false,
+    canManageOnlineMenu: false,
+    canManageInventory: true,
+    canManageExpenses: false,
+    canManageTables: false,
+    canManageAccounts: false,
+    canViewFinancials: false,
+    canUseHouseComp: false,
+  },
+};
+
+export function loadStoredAccounts(fallback: StaffMember[]): StaffMember[] {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return fallback;
+    return parsed
+      .filter((item): item is Partial<StaffMember> => Boolean(item && typeof item === 'object'))
+      .map((m, idx) => {
+        const roleKey: StaffRoleKey =
+          m.roleKey && ROLE_DEFAULT_PERMISSIONS[m.roleKey] ? m.roleKey : 'waiter';
+        return {
+          id: typeof m.id === 'string' && m.id ? m.id : `st_${idx}`,
+          name: typeof m.name === 'string' && m.name ? m.name : 'Сотрудник',
+          initials: typeof m.initials === 'string' && m.initials ? m.initials : 'СТ',
+          login: typeof m.login === 'string' && m.login ? m.login : typeof m.id === 'string' ? m.id : `user_${idx}`,
+          role: m.role ?? UI.roles[roleKey],
+          roleKey,
+          accountStatus:
+            m.accountStatus === 'active' || m.accountStatus === 'pending' || m.accountStatus === 'blocked'
+              ? m.accountStatus
+              : 'active',
+          registeredAt: typeof m.registeredAt === 'string' && m.registeredAt ? m.registeredAt : '2026-12-01',
+          lastLoginAt: typeof m.lastLoginAt === 'string' ? m.lastLoginAt : undefined,
+          sharedPairNames: Array.isArray(m.sharedPairNames) ? m.sharedPairNames : undefined,
+          pinCode: typeof m.pinCode === 'string' && m.pinCode ? m.pinCode : '0000',
+          onShift: typeof m.onShift === 'boolean' ? m.onShift : false,
+          ordersServed: Number.isFinite(m.ordersServed) ? Number(m.ordersServed) : 0,
+          checksClosed: Number.isFinite(m.checksClosed) ? Number(m.checksClosed) : 0,
+          salesTotal: Number.isFinite(m.salesTotal) ? Number(m.salesTotal) : 0,
+          permissions: {
+            ...ROLE_DEFAULT_PERMISSIONS[roleKey],
+            ...(m.permissions ?? {}),
+          },
+        };
+      });
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveStoredAccounts(accounts: StaffMember[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadActiveAccountId(fallback: string): string {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    return window.localStorage.getItem(ACTIVE_ACCOUNT_KEY) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveActiveAccountId(id: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ACTIVE_ACCOUNT_KEY, id);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export const CURRENCY_RATES: Record<ForeignCurrency, number> = {
   KGS: 1,
@@ -29,12 +207,28 @@ export function formatForeignAmount(som: number, currency: ForeignCurrency): str
   return `${Math.round(converted).toLocaleString('ru-RU')} ${symbolMap[currency]}`;
 }
 
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioCtx();
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => undefined);
+  }
+  return sharedAudioCtx;
+}
+
 export function playPosChime(muted: boolean, kind: 'print' | 'kitchen' | 'alert' = 'print'): void {
   if (muted || typeof window === 'undefined') return;
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getAudioContext();
+    if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = kind === 'alert' ? 'triangle' : 'sine';
@@ -45,9 +239,6 @@ export function playPosChime(muted: boolean, kind: 'print' | 'kitchen' | 'alert'
     gain.connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.15);
-    setTimeout(() => {
-      ctx.close().catch(() => undefined);
-    }, 220);
   } catch {
     // Ignore audio context errors when autoplay is blocked
   }
@@ -72,12 +263,17 @@ export function formatReceiptText(
     '           RESTAURANT CRM 24',
     `  ${copyTitle}`,
     '========================================',
-    `${lang === 'ru' ? 'Чек №' : 'Чек №'}: ${check.checkNumber} (${check.orderNumber})`,
-    `${lang === 'ru' ? 'Стол' : 'Стол'}: ${tx(check.tableLabel, lang)}`,
-    `${lang === 'ru' ? 'Официант' : 'Официант'}: ${check.waiter}`,
-    `${lang === 'ru' ? 'Время закрытия' : 'Жабылган убактысы'}: ${check.closedAt}`,
+    `Чек №: ${check.checkNumber} (${check.orderNumber})`,
+    `${lang === 'ru' ? 'Дата' : 'Күнү'}: ${check.date}`,
+    `Стол: ${tx(check.tableLabel, lang)}`,
+    `${lang === 'ru' ? 'Создал заказ' : 'Ачкан'}: ${check.createdBy}`,
+    `${lang === 'ru' ? 'Закрыл чек' : 'Жапкан'}: ${check.closedBy}`,
+    `${lang === 'ru' ? 'Открыт / Закрыт' : 'Ачылды / Жабылды'}: ${check.openedAt ?? '—'} → ${check.closedAt}`,
   ];
 
+  if (check.isPartialSplit && check.splitGuestLabel) {
+    lines.push(`${lang === 'ru' ? 'Частичный чек (сплит)' : 'Бөлүнгөн чек'}: ${check.splitGuestLabel}`);
+  }
   if (check.guestOrigin === 'foreign') {
     lines.push(
       `${lang === 'ru' ? 'Категория гостя' : 'Конок түрү'}: ${tx(UI.guestOrigin.foreign, lang)} (${check.foreignCurrency ?? 'USD'})`
@@ -95,15 +291,37 @@ export function formatReceiptText(
   lines.push('----------------------------------------');
   if (check.itemsSnapshot && check.itemsSnapshot.length > 0) {
     check.itemsSnapshot.forEach((item) => {
-      lines.push(`${tx(item.name, lang)} x${item.qty}  ...  ${formatSom(item.lineTotal)}`);
+      const seatTag = item.guestSeat ? ` [Г${item.guestSeat}]` : '';
+      lines.push(`${tx(item.name, lang)}${seatTag} x${item.qty}  ...  ${formatSom(item.lineTotal)}`);
+      if (item.modifiersText) lines.push(`   + ${item.modifiersText}`);
+      if (item.note) lines.push(`   (${item.note})`);
     });
   } else {
     lines.push(`${lang === 'ru' ? 'Позиций в чеке' : 'Тамактар саны'}: ${check.itemsCount}`);
   }
+
+  if (check.previousPaidItems && check.previousPaidItems.length > 0) {
+    lines.push('----------------------------------------');
+    lines.push(lang === 'ru' ? 'Ранее оплачено по столу:' : 'Мурун төлөнгөн тамактар:');
+    check.previousPaidItems.forEach((pi) => {
+      lines.push(`  ✓ ${tx(pi.name, lang)} x${pi.qty} ... ${formatSom(pi.lineTotal)}`);
+    });
+    if (check.previousPaidTotal !== undefined) {
+      lines.push(
+        `  ${lang === 'ru' ? 'Итого ранее оплачено' : 'Мурун төлөнгөнү'}: ${formatSom(check.previousPaidTotal)}`
+      );
+    }
+  }
+
   lines.push('----------------------------------------');
   lines.push(`${lang === 'ru' ? 'Подытог' : 'Аралык жыйынтык'}: ${formatSom(check.subtotal)}`);
   if (check.discountAmount > 0) {
     lines.push(`${lang === 'ru' ? 'Скидка' : 'Арзандатуу'}: -${formatSom(check.discountAmount)}`);
+  }
+  if ((check.surchargeAmount ?? 0) > 0) {
+    lines.push(
+      `${lang === 'ru' ? 'Надбавка / Сервис' : 'Кошумча / Сервис'}: +${formatSom(check.surchargeAmount ?? 0)}`
+    );
   }
   if (check.isHouseComp) {
     lines.push(`${lang === 'ru' ? 'Номинал (в учёт)' : 'Номинал (эсепке)'}: ${formatSom(check.compNominalValue ?? check.subtotal)}`);
@@ -119,6 +337,10 @@ export function formatReceiptText(
   check.payments.forEach((p) => {
     lines.push(`  - ${tx(UI.paymentMethods[p.method], lang)}: ${formatSom(p.amount)}`);
   });
+  lines.push('----------------------------------------');
+  lines.push(
+    `${lang === 'ru' ? 'Food Cost (сырьё ТТК)' : 'Food Cost'}: ${formatSom(check.foodCostTotal)} | ${lang === 'ru' ? 'Маржа' : 'Маржа'}: ${formatSom(check.grossProfit)}`
+  );
   lines.push('========================================');
   return lines.join('\n');
 }
@@ -193,6 +415,7 @@ export function downloadReceiptFile(check: ClosedCheck, lang: Lang, dualCopy = t
 }
 
 export function downloadArchiveBundle(checks: ClosedCheck[], lang: Lang): void {
+  if (checks.length === 0) return;
   const payload = checks.map((c) => formatReceiptText(c, lang, 'COPY')).join('\n\n');
   triggerTextDownload(`receipts_archive_${new Date().toISOString().slice(0, 10)}.txt`, payload);
 }

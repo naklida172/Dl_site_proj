@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -25,22 +25,11 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { RESTAURANT_MODULES, UI, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
-import { RestaurantModuleId, StaffRoleKey } from '../../types';
-import { Modal } from './Modal';
+import { RestaurantModuleId } from '../../types';
+import { TODAY_DISPLAY } from '../../utils/dateTime';
+import { isModuleAllowed } from '../../utils/permissions';
+import { AccountAuthModal } from './AccountAuthModal';
 import { ToastStack } from './Toast';
-
-function isModuleAllowed(roleKey: StaffRoleKey, modId: RestaurantModuleId): boolean {
-  switch (roleKey) {
-    case 'admin':
-      return true;
-    case 'head_chef':
-      return modId !== 'delivery' && modId !== 'guests';
-    case 'waiter':
-      return ['floor', 'pos', 'kitchen', 'delivery', 'comms', 'menu'].includes(modId);
-    case 'bakery_cook':
-      return ['kitchen', 'inventory', 'comms', 'operations'].includes(modId);
-  }
-}
 
 const ICON_MAP: Record<string, React.ReactNode> = {
   LayoutGrid: <LayoutGrid size={17} strokeWidth={1.8} />,
@@ -81,11 +70,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     guests,
     checklists,
     cashShift,
-    staff,
     currentStaff,
-    switchStaff,
     activeBakeryOperator,
-    setActiveBakeryOperator,
     hardwareSettings,
     updateHardwareSettings,
     createFastOrder,
@@ -107,59 +93,64 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   useEffect(() => {
     if (!moreOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMoreOpen(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [moreOpen]);
 
   const allowedModules = RESTAURANT_MODULES.filter((m) => isModuleAllowed(currentStaff.roleKey, m.id));
   const currentMod = allowedModules.find((m) => m.id === activeModule) ?? allowedModules[0] ?? RESTAURANT_MODULES[0];
   const frontMods = allowedModules.filter((m) => m.group === 'front');
   const backMods = allowedModules.filter((m) => m.group === 'back');
-  const bottomNavMods = BOTTOM_NAV_IDS.map((id) => allowedModules.find((m) => m.id === id)).filter(
+
+  const bottomPriorityMods = BOTTOM_NAV_IDS.map((id) => allowedModules.find((m) => m.id === id)).filter(
     (m): m is NonNullable<typeof m> => Boolean(m)
   );
-  const effectiveBottomMods = bottomNavMods.length > 0 ? bottomNavMods : allowedModules.slice(0, 4);
+  const backfillMods = allowedModules.filter((m) => !bottomPriorityMods.some((b) => b.id === m.id));
+  const effectiveBottomMods = [...bottomPriorityMods, ...backfillMods].slice(0, 4);
   const moreMods = allowedModules.filter((m) => !effectiveBottomMods.some((b) => b.id === m.id));
   const unreadAlerts = alerts.filter((a) => !a.read).length;
   const activeDisplayName =
-    currentStaff.roleKey === 'bakery_cook' ? activeBakeryOperator : currentStaff.name;
+    currentStaff.roleKey === 'bakery_cook' &&
+    (!currentStaff.sharedPairNames || currentStaff.sharedPairNames.includes(activeBakeryOperator))
+      ? activeBakeryOperator
+      : currentStaff.name;
 
-  const getModuleCount = (id: RestaurantModuleId): number | undefined => {
-    switch (id) {
-      case 'floor':
-        return tables.filter((t) => t.status === 'occupied' || t.status === 'precheck').length;
-      case 'pos':
-        return orders.length;
-      case 'kitchen':
-        return kitchenTickets.filter((k) => k.status !== 'served').length;
-      case 'delivery':
-        return deliveryOrders.filter((d) => d.status !== 'delivered' && d.status !== 'cancelled').length;
-      case 'comms':
-        return (
-          shiftChats.reduce((s, c) => s + c.unread, 0) +
-          guestInbox.filter((g) => g.status === 'new').length
-        );
-      case 'menu':
-        return dishes.length;
-      case 'inventory':
-        return ingredients.filter((i) => i.inStock < i.minStock).length || undefined;
-      case 'guests':
-        return guests.length;
-      case 'operations':
-        return checklists.filter((c) => !c.done).length || undefined;
-      case 'reports':
-        return undefined;
-    }
-  };
+  const moduleCounts = useMemo<Partial<Record<RestaurantModuleId, number>>>(
+    () => ({
+      floor: tables.filter((t) => t.status === 'occupied' || t.status === 'precheck').length,
+      pos: orders.length,
+      kitchen: kitchenTickets.filter((k) => k.status !== 'served').length,
+      delivery: deliveryOrders.filter((d) => d.status !== 'delivered' && d.status !== 'cancelled').length,
+      comms:
+        shiftChats.reduce((s, c) => s + c.unread, 0) +
+        guestInbox.filter((g) => g.status === 'new').length,
+      menu: dishes.length,
+      inventory: ingredients.filter((i) => i.inStock < i.minStock).length || undefined,
+      guests: guests.length,
+      operations: checklists.filter((c) => !c.done).length || undefined,
+    }),
+    [tables, orders, kitchenTickets, deliveryOrders, shiftChats, guestInbox, dishes, ingredients, guests, checklists]
+  );
 
-  const moreBadgeCount = (isModuleAllowed(currentStaff.roleKey, 'comms') ? (getModuleCount('comms') ?? 0) : 0) + unreadAlerts;
+  const getModuleCount = (id: RestaurantModuleId): number | undefined => moduleCounts[id];
+
+  const moreBadgeCount =
+    (moreMods.some((m) => m.id === 'comms') ? moduleCounts.comms ?? 0 : 0) +
+    (moreMods.some((m) => m.id === 'inventory') ? moduleCounts.inventory ?? 0 : 0) +
+    unreadAlerts;
   const isMoreModuleActive = !effectiveBottomMods.some((b) => b.id === activeModule);
   const showMobileSearch = mobileSearchOpen || searchQuery.length > 0;
 
   const handleSelectModule = (id: RestaurantModuleId, tabId?: string) => {
+    if (!isModuleAllowed(currentStaff.roleKey, id)) return;
     setActiveModule(id, tabId);
     setMoreOpen(false);
     setMobileSearchOpen(false);
@@ -190,7 +181,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             className="rail-toggle-btn"
             onClick={() => setRailCollapsed((p) => !p)}
-            title={railCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
+            title={railCollapsed ? (lang === 'ru' ? 'Развернуть панель' : 'Панелди ачуу') : (lang === 'ru' ? 'Свернуть панель' : 'Панелди жыйноо')}
             aria-label="Toggle navigation rail"
           >
             {railCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
@@ -254,27 +245,41 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
 
         <div className="rail-footer">
-          {railCollapsed ? (
-            <button
-              type="button"
-              className="rail-toggle-btn"
-              style={{ width: '100%' }}
-              onClick={() => handleSelectModule('reports', 'shift')}
-              title={`${tx(UI.common.shift, lang)} #${cashShift.shiftNumber}`}
-            >
-              <span className={`shift-dot ${cashShift.status === 'closed' ? 'closed' : ''}`} />
-            </button>
-          ) : (
-            <button type="button" className="shift-chip" onClick={() => handleSelectModule('reports', 'shift')}>
-              <span className="shift-dot-row">
+          {isModuleAllowed(currentStaff.roleKey, 'reports') ? (
+            railCollapsed ? (
+              <button
+                type="button"
+                className="rail-toggle-btn"
+                style={{ width: '100%' }}
+                onClick={() => handleSelectModule('reports', 'shift')}
+                title={`${tx(UI.common.shift, lang)} #${cashShift.shiftNumber}`}
+              >
                 <span className={`shift-dot ${cashShift.status === 'closed' ? 'closed' : ''}`} />
-                <span>
-                  {tx(UI.common.shift, lang)} #{cashShift.shiftNumber} ·{' '}
-                  {cashShift.status === 'open' ? tx(UI.common.shiftOpen, lang) : tx(UI.common.shiftClosed, lang)}
+              </button>
+            ) : (
+              <button type="button" className="shift-chip" onClick={() => handleSelectModule('reports', 'shift')}>
+                <span className="shift-dot-row">
+                  <span className={`shift-dot ${cashShift.status === 'closed' ? 'closed' : ''}`} />
+                  <span>
+                    {tx(UI.common.shift, lang)} #{cashShift.shiftNumber} ·{' '}
+                    {cashShift.status === 'open' ? tx(UI.common.shiftOpen, lang) : tx(UI.common.shiftClosed, lang)}
+                  </span>
                 </span>
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{tx(UI.common.prototype, lang)}</span>
-            </button>
+                <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{tx(UI.common.prototype, lang)}</span>
+              </button>
+            )
+          ) : (
+            !railCollapsed && (
+              <div className="shift-chip" style={{ cursor: 'default' }}>
+                <span className="shift-dot-row">
+                  <span className={`shift-dot ${cashShift.status === 'closed' ? 'closed' : ''}`} />
+                  <span>
+                    {tx(UI.common.shift, lang)} #{cashShift.shiftNumber} ·{' '}
+                    {cashShift.status === 'open' ? tx(UI.common.shiftOpen, lang) : tx(UI.common.shiftClosed, lang)}
+                  </span>
+                </span>
+              </div>
+            )
           )}
         </div>
       </aside>
@@ -443,7 +448,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             ))}
           </div>
           <span className="subnav-meta" style={{ fontSize: 11.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
-            20.11.2026 · {cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}
+            {TODAY_DISPLAY} · {cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}
           </span>
         </div>
 
@@ -544,7 +549,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       </span>
                     </span>
                     <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
-                      20.11.2026 · {cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}
+                      {TODAY_DISPLAY} · {cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}
                     </span>
                   </button>
                 )}
@@ -646,73 +651,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       )}
 
-      {/* Role & Staff Switcher Modal */}
-      <Modal
-        open={roleModalOpen}
-        onClose={() => setRoleModalOpen(false)}
-        title={lang === 'ru' ? 'Смена сотрудника и уровня доступа' : 'Кызматкерди жана укуктарды алмаштыруу'}
-        footer={
-          <button type="button" className="btn btn-primary" onClick={() => setRoleModalOpen(false)}>
-            {tx(UI.common.close, lang)}
-          </button>
-        }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {currentStaff.roleKey === 'bakery_cook' && currentStaff.sharedPairNames && (
-            <div className="card card-pad" style={{ background: 'var(--bg-well)' }}>
-              <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
-                {lang === 'ru' ? 'Общий аккаунт выпечки (для двоих)' : 'Наабайкана (экөө үчүн орток аккаунт)'}
-              </div>
-              <div className="seg-control">
-                {currentStaff.sharedPairNames.map((op) => (
-                  <button
-                    key={op}
-                    type="button"
-                    className={`seg-btn ${activeBakeryOperator === op ? 'active' : ''}`}
-                    onClick={() => {
-                      setActiveBakeryOperator(op);
-                      notify(`${lang === 'ru' ? 'Активный пекарь:' : 'Наабайчы:'} ${op}`);
-                    }}
-                  >
-                    {op}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {staff.map((st) => {
-              const isCur = st.id === currentStaff.id;
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  className={`role-switcher-item ${isCur ? 'active' : ''}`}
-                  onClick={() => {
-                    switchStaff(st.id);
-                    setRoleModalOpen(false);
-                    notify(`${lang === 'ru' ? 'Вход выполнен:' : 'Кирди:'} ${st.name}`);
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span className="avatar-circle">{st.initials}</span>
-                    <div style={{ textAlign: 'left' }}>
-                      <div style={{ fontWeight: 700 }}>{st.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
-                        {tx(UI.roles[st.roleKey], lang)} · PIN {st.pinCode}
-                      </div>
-                    </div>
-                  </div>
-                  <span className={`pill ${isCur ? 'pill-dark' : ''}`}>
-                    {isCur ? (lang === 'ru' ? 'Активен' : 'Активдүү') : (lang === 'ru' ? 'Выбрать' : 'Тандоо')}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </Modal>
+      <AccountAuthModal open={roleModalOpen} onClose={() => setRoleModalOpen(false)} />
 
       <ToastStack />
     </div>

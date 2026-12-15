@@ -1,12 +1,15 @@
 import { Lang, LText, ModuleDef, PrintStationId } from '../types';
 
-export function tx(value: LText, lang: Lang): string {
+export function tx(value: LText | undefined | null, lang: Lang): string {
+  if (!value) return '';
   if (typeof value === 'string') return value;
-  return value[lang] ?? value.ru;
+  return value[lang] ?? value.ru ?? '';
 }
 
 export function formatSom(amount: number): string {
-  return `${Math.round(amount).toLocaleString('ru-RU')} сом`;
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  const normalized = safe === 0 ? 0 : safe;
+  return `${normalized.toLocaleString('ru-RU')} сом`;
 }
 
 export const RESTAURANT_MODULES: ModuleDef[] = [
@@ -22,6 +25,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
       { id: 'terrace_vip', label: { ru: 'Терраса и VIP', ky: 'Терраса жана VIP' } },
       { id: 'reservations', label: { ru: 'Бронирование', ky: 'Брондоо' } },
       { id: 'booking_widget', label: { ru: 'Виджет брони', ky: 'Брондоо виджети' } },
+      { id: 'manage_tables', label: { ru: 'Управление столами', ky: 'Столдорду башкаруу' } },
     ],
   },
   {
@@ -102,6 +106,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     tabs: [
       { id: 'techcards', label: { ru: 'Техкарты (ТТК)', ky: 'Техкарталар (ТТК)' } },
       { id: 'stocks', label: { ru: 'Склады: Бар и Выпечка', ky: 'Кампалар: Бар жана Наабайкана' } },
+      { id: 'cashflow', label: { ru: 'Приход / Уход и Расходы', ky: 'Кирим / Чыгым жана Чыгыш' } },
       { id: 'docs', label: { ru: 'Накладные и чеки', ky: 'Коштомо кагаздар' } },
       { id: 'suppliers', label: { ru: 'Поставщики', ky: 'Жеткирүүчүлөр' } },
     ],
@@ -144,8 +149,10 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
     searchPlaceholder: { ru: 'Поиск по отчётам, сменам или сотрудникам...', ky: 'Отчёт, нөөмөт же кызматкер издөө...' },
     tabs: [
       { id: 'shift', label: { ru: 'Кассовая смена (X / Z)', ky: 'Касса нөөмөтү (X / Z)' } },
+      { id: 'daily', label: { ru: 'Ежедневная и по блюдам', ky: 'Күндүк жана тамактар' } },
       { id: 'olap', label: { ru: 'OLAP-отчёты', ky: 'OLAP-отчёттор' } },
-      { id: 'staff', label: { ru: 'Персонал и права', ky: 'Кызматкерлер жана укуктар' } },
+      { id: 'staff', label: { ru: 'Персонал и аккаунты', ky: 'Кызматкерлер жана аккаунттар' } },
+      { id: 'audit', label: { ru: 'Журнал операций', ky: 'Операциялар журналы' } },
       { id: 'schedule', label: { ru: 'График смен', ky: 'Нөөмөт графиги' } },
     ],
   },
@@ -170,6 +177,8 @@ export const UI = {
     add: { ru: 'Добавить', ky: 'Кошуу' },
     create: { ru: 'Создать', ky: 'Түзүү' },
     save: { ru: 'Сохранить', ky: 'Сактоо' },
+    edit: { ru: 'Изменить', ky: 'Өзгөртүү' },
+    delete: { ru: 'Удалить', ky: 'Өчүрүү' },
     cancel: { ru: 'Отмена', ky: 'Жокко чыгаруу' },
     close: { ru: 'Закрыть', ky: 'Жабуу' },
     all: { ru: 'Все', ky: 'Баары' },
@@ -177,9 +186,13 @@ export const UI = {
     active: { ru: 'Активно', ky: 'Активдүү' },
     inactive: { ru: 'Отключено', ky: 'Өчүрүлгөн' },
     sum: { ru: 'Сумма', ky: 'Суммасы' },
+    date: { ru: 'Дата', ky: 'Күнү' },
+    time: { ru: 'Время', ky: 'Убактысы' },
+    price: { ru: 'Цена', ky: 'Баасы' },
+    noData: { ru: 'Нет данных', ky: 'Маалымат жок' },
+    viewOnly: { ru: 'Только просмотр', ky: 'Көрүү гана' },
     guest: { ru: 'Гость', ky: 'Конок' },
     guests: { ru: 'Гостей', ky: 'Конок' },
-    waiter: { ru: 'Официант', ky: 'Официант' },
     table: { ru: 'Стол', ky: 'Стол' },
     phone: { ru: 'Телефон', ky: 'Телефон' },
     comment: { ru: 'Комментарий', ky: 'Түшүндүрмө' },
@@ -207,10 +220,22 @@ export const UI = {
     foreign: { ru: 'Иностранцы', ky: 'Чет элдиктер' },
   },
   roles: {
-    admin: { ru: 'Администратор', ky: 'Администратор' },
+    owner: { ru: 'Владелец (Хозяин)', ky: 'Ээси (Кожоюн)' },
+    admin: { ru: 'Администратор / Управляющий', ky: 'Администратор' },
+    cashier: { ru: 'Кассир', ky: 'Кассир' },
     head_chef: { ru: 'Шеф-повар', ky: 'Баш ашпозчу' },
     waiter: { ru: 'Официант', ky: 'Официант' },
     bakery_cook: { ru: 'Повар выпечки (для двоих)', ky: 'Наабайкана ашпозчусу (экөө үчүн)' },
+  },
+  expenseCategories: {
+    procurement: { ru: 'Закуп кухни', ky: 'Ашкана сатып алуусу' },
+    bar_supply: { ru: 'Закуп бара', ky: 'Бар сатып алуусу' },
+    bakery_supply: { ru: 'Сырьё выпечки', ky: 'Наабайкана чийки заты' },
+    salary: { ru: 'Зарплата и авансы', ky: 'Айлык жана аванс' },
+    rent_utilities: { ru: 'Аренда и коммуналка', ky: 'Ижара жана коммуналка' },
+    equipment: { ru: 'Хозрасходы и инвентарь', ky: 'Чарба чыгымдары' },
+    marketing: { ru: 'Маркетинг и упаковка', ky: 'Маркетинг жана таңгак' },
+    other: { ru: 'Прочие расходы', ky: 'Башка чыгымдар' },
   },
   warehouseZones: {
     kitchen: { ru: 'Основная кухня', ky: 'Негизги ашкана' },
@@ -273,7 +298,6 @@ export const UI = {
     back: { ru: 'Назад', ky: 'Артка' },
     menu: { ru: 'Меню', ky: 'Меню' },
     order: { ru: 'Заказ', ky: 'Буйрутма' },
-    openOrder: { ru: 'Открыть заказ', ky: 'Буйрутманы ачуу' },
     mapView: { ru: 'Карта', ky: 'Карта' },
     listView: { ru: 'Список', ky: 'Тизме' },
     search: { ru: 'Поиск', ky: 'Издөө' },

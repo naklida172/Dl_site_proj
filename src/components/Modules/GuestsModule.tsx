@@ -4,6 +4,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { UI, formatSom, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { BanquetStage, GuestProfile, MarketingCampaign } from '../../types';
+import { TODAY_DISPLAY } from '../../utils/dateTime';
 import { Modal } from '../Layout/Modal';
 
 const BANQUET_STAGES: BanquetStage[] = ['inquiry', 'menu_prep', 'prepaid', 'done'];
@@ -19,6 +20,7 @@ export const GuestsModule: React.FC = () => {
     guestSegments,
     marketingCampaigns,
     banquets,
+    currentStaff,
     addGuest,
     addDiscountRule,
     toggleDiscountRule,
@@ -31,6 +33,8 @@ export const GuestsModule: React.FC = () => {
   } = useRestaurant();
 
   const isMobile = useIsMobile();
+  const canApplyDiscount = currentStaff.permissions.canApplyDiscount;
+
   const [guestModal, setGuestModal] = useState(false);
   const [gName, setGName] = useState('');
   const [gPhone, setGPhone] = useState('+996 555 ');
@@ -50,12 +54,13 @@ export const GuestsModule: React.FC = () => {
   const [cmpModal, setCmpModal] = useState(false);
   const [cmName, setCmName] = useState('');
   const [cmChan, setCmChan] = useState<MarketingCampaign['channel']>('WhatsApp');
-  const [cmSeg, setCmSeg] = useState(tx(guestSegments[0]?.name ?? 'VIP-гости', 'ru'));
+  const [cmSegId, setCmSegId] = useState(guestSegments[0]?.id ?? '');
 
   const [bqModal, setBqModal] = useState(false);
   const [bTitle, setBTitle] = useState('');
   const [bClient, setBClient] = useState('');
-  const [bDate, setBDate] = useState('29.11.2026');
+  const [bPhone, setBPhone] = useState('+996 555 ');
+  const [bDate, setBDate] = useState('22.12.2026');
   const [bGuests, setBGuests] = useState('20');
   const [bAmount, setBAmount] = useState('48000');
   const [bHall, setBHall] = useState('VIP-1');
@@ -63,7 +68,13 @@ export const GuestsModule: React.FC = () => {
   const q = searchQuery.trim().toLowerCase();
 
   if (activeTab === 'guests_list') {
-    const filtered = guests.filter((g) => !q || g.name.toLowerCase().includes(q) || g.phone.includes(q));
+    const filtered = guests.filter(
+      (g) =>
+        !q ||
+        g.name.toLowerCase().includes(q) ||
+        g.phone.toLowerCase().includes(q) ||
+        tx(g.favoriteDish, lang).toLowerCase().includes(q)
+    );
     const handleAddGuest = (e: React.FormEvent) => {
       e.preventDefault();
       if (!gName.trim()) return;
@@ -75,7 +86,7 @@ export const GuestsModule: React.FC = () => {
         visitsCount: 1,
         avgCheck: 1500,
         favoriteDish: { ru: 'Бешбармак классический', ky: 'Классикалык бешбармак' },
-        lastVisit: '20.11.2026',
+        lastVisit: TODAY_DISPLAY,
       });
       setGName('');
       setGuestModal(false);
@@ -190,13 +201,21 @@ export const GuestsModule: React.FC = () => {
   }
 
   if (activeTab === 'discounts') {
+    const filteredDiscounts = discounts.filter(
+      (d) =>
+        !q ||
+        tx(d.name, lang).toLowerCase().includes(q) ||
+        tx(d.condition, lang).toLowerCase().includes(q)
+    );
+
     const handleAddDisc = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!dName.trim()) return;
+      if (!canApplyDiscount || !dName.trim()) return;
+      const pct = Math.max(1, Math.min(100, Math.round(Number(dPct) || 10)));
       addDiscountRule({
         name: dName.trim(),
         kind: dKind,
-        percent: Number(dPct) || 10,
+        percent: pct,
         condition: dCond.trim() || { ru: 'По выбору кассира', ky: 'Кассирдин тандоосу боюнча' },
         active: true,
       });
@@ -209,18 +228,27 @@ export const GuestsModule: React.FC = () => {
     return (
       <div>
         <div className="toolbar-row">
-          <strong style={{ fontSize: 15 }}>
-            {lang === 'ru' ? 'Скидки, наценки и акции (r_keeper)' : 'Арзандатуулар жана кошумчалар'}
-          </strong>
-          <button type="button" className="btn btn-primary" onClick={() => setDiscModal(true)}>
-            <Plus size={15} />
-            {lang === 'ru' ? 'Добавить скидку' : 'Арзандатуу кошуу'}
-          </button>
+          <div>
+            <strong style={{ fontSize: 15 }}>
+              {lang === 'ru' ? 'Скидки, наценки и акции (r_keeper)' : 'Арзандатуулар жана кошумчалар'}
+            </strong>
+            {!canApplyDiscount && (
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                {tx(UI.common.viewOnly, lang)}
+              </div>
+            )}
+          </div>
+          {canApplyDiscount && (
+            <button type="button" className="btn btn-primary" onClick={() => setDiscModal(true)}>
+              <Plus size={15} />
+              {lang === 'ru' ? 'Добавить скидку' : 'Арзандатуу кошуу'}
+            </button>
+          )}
         </div>
 
         {isMobile ? (
           <div className="mobile-record-list">
-            {discounts.map((d) => (
+            {filteredDiscounts.map((d) => (
               <div key={d.id} className="mobile-record-card">
                 <div className="mobile-record-head">
                   <div>
@@ -232,7 +260,12 @@ export const GuestsModule: React.FC = () => {
                     </div>
                     <div style={{ fontWeight: 700, fontSize: 14 }}>{tx(d.name, lang)}</div>
                   </div>
-                  <button type="button" className={`switch-btn ${d.active ? 'on' : ''}`} onClick={() => toggleDiscountRule(d.id)}>
+                  <button
+                    type="button"
+                    disabled={!canApplyDiscount}
+                    className={`switch-btn ${d.active ? 'on' : ''}`}
+                    onClick={() => canApplyDiscount && toggleDiscountRule(d.id)}
+                  >
                     <span className="switch-thumb" />
                   </button>
                 </div>
@@ -253,7 +286,7 @@ export const GuestsModule: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {discounts.map((d) => (
+                {filteredDiscounts.map((d) => (
                   <tr key={d.id}>
                     <td style={{ fontWeight: 600 }}>{tx(d.name, lang)}</td>
                     <td>
@@ -264,7 +297,12 @@ export const GuestsModule: React.FC = () => {
                     <td><strong>{d.kind === 'discount' ? `-${d.percent}%` : `+${d.percent}%`}</strong></td>
                     <td style={{ color: 'var(--ink-secondary)' }}>{tx(d.condition, lang)}</td>
                     <td>
-                      <button type="button" className={`switch-btn ${d.active ? 'on' : ''}`} onClick={() => toggleDiscountRule(d.id)}>
+                      <button
+                        type="button"
+                        disabled={!canApplyDiscount}
+                        className={`switch-btn ${d.active ? 'on' : ''}`}
+                        onClick={() => canApplyDiscount && toggleDiscountRule(d.id)}
+                      >
                         <span className="switch-thumb" />
                       </button>
                     </td>
@@ -301,7 +339,7 @@ export const GuestsModule: React.FC = () => {
               </div>
               <div className="field">
                 <label>%</label>
-                <input className="input" type="number" value={dPct} onChange={(e) => setDPct(e.target.value)} />
+                <input className="input" type="number" min={1} max={100} required value={dPct} onChange={(e) => setDPct(e.target.value)} />
               </div>
             </div>
             <div className="field">
@@ -315,13 +353,20 @@ export const GuestsModule: React.FC = () => {
   }
 
   if (activeTab === 'marketing') {
+    const filteredSegments = guestSegments.filter(
+      (s) =>
+        !q ||
+        tx(s.name, lang).toLowerCase().includes(q) ||
+        tx(s.criteria, lang).toLowerCase().includes(q)
+    );
+
     const handleAddSeg = (e: React.FormEvent) => {
       e.preventDefault();
       if (!sgName.trim()) return;
       addGuestSegment({
         name: sgName.trim(),
         criteria: sgCrit.trim() || { ru: 'Гости с картой лояльности', ky: 'Лоялдуулук карталуу коноктор' },
-        count: Number(sgCount) || 30,
+        count: Math.max(1, Math.round(Number(sgCount) || 30)),
       });
       setSgName('');
       setSgCrit('');
@@ -332,14 +377,15 @@ export const GuestsModule: React.FC = () => {
     const handleAddCmp = (e: React.FormEvent) => {
       e.preventDefault();
       if (!cmName.trim()) return;
+      const segObj = guestSegments.find((s) => s.id === cmSegId) ?? guestSegments[0];
       addMarketingCampaign({
         name: cmName.trim(),
         channel: cmChan,
-        segment: cmSeg,
-        sentCount: 64,
+        segment: segObj ? segObj.name : { ru: 'Все гости', ky: 'Бардык коноктор' },
+        sentCount: segObj ? segObj.count : guests.length,
         openRate: 0,
         status: 'scheduled',
-        date: '22.11.2026',
+        date: TODAY_DISPLAY,
       });
       setCmName('');
       setCmpModal(false);
@@ -359,7 +405,7 @@ export const GuestsModule: React.FC = () => {
         </div>
 
         <div className="cards-grid" style={{ marginBottom: 20 }}>
-          {guestSegments.map((s) => (
+          {filteredSegments.map((s) => (
             <div key={s.id} className="card card-pad">
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                 <span className="pill pill-dark">{s.count} {lang === 'ru' ? 'гостей' : 'конок'}</span>
@@ -468,7 +514,7 @@ export const GuestsModule: React.FC = () => {
               </div>
               <div className="field">
                 <label>{lang === 'ru' ? 'Гостей в сегменте' : 'Конок саны'}</label>
-                <input className="input" type="number" value={sgCount} onChange={(e) => setSgCount(e.target.value)} />
+                <input className="input" type="number" min={1} required value={sgCount} onChange={(e) => setSgCount(e.target.value)} />
               </div>
             </div>
           </form>
@@ -501,9 +547,9 @@ export const GuestsModule: React.FC = () => {
               </div>
               <div className="field">
                 <label>{lang === 'ru' ? 'Сегмент' : 'Сегмент'}</label>
-                <select className="select" value={cmSeg} onChange={(e) => setCmSeg(e.target.value)}>
+                <select className="select" value={cmSegId} onChange={(e) => setCmSegId(e.target.value)}>
                   {guestSegments.map((s) => (
-                    <option key={s.id} value={tx(s.name, 'ru')}>{tx(s.name, lang)}</option>
+                    <option key={s.id} value={s.id}>{tx(s.name, lang)} ({s.count})</option>
                   ))}
                 </select>
               </div>
@@ -521,12 +567,12 @@ export const GuestsModule: React.FC = () => {
       addBanquetDeal({
         title: bTitle.trim(),
         clientName: bClient.trim() || 'Заказчик',
-        phone: '+996 555 000 100',
-        eventDate: bDate,
-        guestsCount: Number(bGuests) || 15,
-        amount: Number(bAmount) || 0,
+        phone: bPhone.trim() || '+996 555 000 100',
+        eventDate: bDate.trim() || TODAY_DISPLAY,
+        guestsCount: Math.max(1, Math.round(Number(bGuests) || 15)),
+        amount: Math.max(0, Math.round(Number(bAmount) || 0)),
         stage: 'inquiry',
-        hall: bHall,
+        hall: bHall.trim() || 'VIP-1',
       });
       setBTitle('');
       setBClient('');
@@ -623,8 +669,8 @@ export const GuestsModule: React.FC = () => {
                 <input className="input" value={bClient} onChange={(e) => setBClient(e.target.value)} />
               </div>
               <div className="field">
-                <label>{lang === 'ru' ? 'Зал' : 'Зал'}</label>
-                <input className="input" value={bHall} onChange={(e) => setBHall(e.target.value)} />
+                <label>{tx(UI.common.phone, lang)}</label>
+                <input className="input" value={bPhone} onChange={(e) => setBPhone(e.target.value)} />
               </div>
             </div>
             <div className="form-row-2">
@@ -634,12 +680,18 @@ export const GuestsModule: React.FC = () => {
               </div>
               <div className="field">
                 <label>{tx(UI.common.guests, lang)}</label>
-                <input className="input" type="number" value={bGuests} onChange={(e) => setBGuests(e.target.value)} />
+                <input className="input" type="number" min={1} required value={bGuests} onChange={(e) => setBGuests(e.target.value)} />
               </div>
             </div>
-            <div className="field">
-              <label>{lang === 'ru' ? 'Бюджет (сом)' : 'Бюджет (сом)'}</label>
-              <input className="input" type="number" value={bAmount} onChange={(e) => setBAmount(e.target.value)} />
+            <div className="form-row-2">
+              <div className="field">
+                <label>{lang === 'ru' ? 'Зал' : 'Зал'}</label>
+                <input className="input" value={bHall} onChange={(e) => setBHall(e.target.value)} />
+              </div>
+              <div className="field">
+                <label>{lang === 'ru' ? 'Бюджет (сом)' : 'Бюджет (сом)'}</label>
+                <input className="input" type="number" min={0} required value={bAmount} onChange={(e) => setBAmount(e.target.value)} />
+              </div>
             </div>
           </form>
         </Modal>
@@ -648,9 +700,16 @@ export const GuestsModule: React.FC = () => {
   }
 
   // Reviews & NPS
+  const filteredReviews = reviews.filter(
+    (r) =>
+      !q ||
+      r.guestName.toLowerCase().includes(q) ||
+      tx(r.comment, lang).toLowerCase().includes(q) ||
+      tx(r.tableOrSource, lang).toLowerCase().includes(q)
+  );
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {reviews.map((r) => (
+      {filteredReviews.map((r) => (
         <div key={r.id} className="card card-pad" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0, flex: '1 1 240px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>

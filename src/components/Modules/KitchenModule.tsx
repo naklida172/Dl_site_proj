@@ -27,27 +27,31 @@ export const KitchenModule: React.FC = () => {
   } = useRestaurant();
 
   const isMobile = useIsMobile();
+  const isBakeryCook = currentStaff.roleKey === 'bakery_cook';
   const [stationFilter, setStationFilter] = useState<'all' | PrintStationId>(
-    currentStaff.roleKey === 'bakery_cook' ? 'pastry' : 'all'
+    isBakeryCook ? 'pastry' : 'all'
   );
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const q = searchQuery.trim().toLowerCase();
 
   useEffect(() => {
-    if (currentStaff.roleKey === 'bakery_cook') {
-      setStationFilter('pastry');
-    }
+    setStationFilter(currentStaff.roleKey === 'bakery_cook' ? 'pastry' : 'all');
   }, [currentStaff.roleKey]);
 
   const canViewFlagged = currentStaff.permissions.canViewFlaggedDishes;
   const canEditStop = currentStaff.permissions.canEditStopList;
+  const canManageStations = canEditStop && !isBakeryCook;
 
   if (activeTab === 'kds') {
+    const effectiveStation = isBakeryCook ? 'pastry' : stationFilter;
     const activeTickets = kitchenTickets.filter(
       (kt) =>
         kt.status !== 'served' &&
-        (stationFilter === 'all' || kt.stationId === stationFilter) &&
-        (!q || kt.orderNumber.toLowerCase().includes(q) || tx(kt.tableLabel, lang).toLowerCase().includes(q))
+        (effectiveStation === 'all' || kt.stationId === effectiveStation) &&
+        (!q ||
+          kt.orderNumber.toLowerCase().includes(q) ||
+          tx(kt.tableLabel, lang).toLowerCase().includes(q) ||
+          kt.items.some((item) => tx(item.name, lang).toLowerCase().includes(q)))
     );
 
     return (
@@ -86,19 +90,21 @@ export const KitchenModule: React.FC = () => {
 
         <div className="toolbar-row">
           <div className={isMobile ? 'hscroll-strip' : ''} style={isMobile ? undefined : { display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={`subnav-pill ${stationFilter === 'all' ? 'active' : ''}`}
-              style={{ border: '1px solid var(--border)' }}
-              onClick={() => setStationFilter('all')}
-            >
-              {tx(UI.common.all, lang)} ({kitchenTickets.filter((k) => k.status !== 'served').length})
-            </button>
-            {(Object.keys(STATION_NAMES) as PrintStationId[]).map((st) => (
+            {!isBakeryCook && (
+              <button
+                type="button"
+                className={`subnav-pill ${effectiveStation === 'all' ? 'active' : ''}`}
+                style={{ border: '1px solid var(--border)' }}
+                onClick={() => setStationFilter('all')}
+              >
+                {tx(UI.common.all, lang)} ({kitchenTickets.filter((k) => k.status !== 'served').length})
+              </button>
+            )}
+            {(isBakeryCook ? (['pastry'] as PrintStationId[]) : (Object.keys(STATION_NAMES) as PrintStationId[])).map((st) => (
               <button
                 key={st}
                 type="button"
-                className={`subnav-pill ${stationFilter === st ? 'active' : ''}`}
+                className={`subnav-pill ${effectiveStation === st ? 'active' : ''}`}
                 style={{ border: '1px solid var(--border)' }}
                 onClick={() => setStationFilter(st)}
               >
@@ -130,7 +136,7 @@ export const KitchenModule: React.FC = () => {
 
                 <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
                   {kt.items.map((item, idx) => (
-                    <div key={idx} style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
+                    <div key={`${kt.id}-item-${idx}`} style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
                         <span>{tx(item.name, lang)}</span>
                         <span>×{item.qty}</span>
@@ -188,9 +194,16 @@ export const KitchenModule: React.FC = () => {
     return (
       <div>
         <div className="toolbar-row">
-          <strong style={{ fontSize: 15 }}>
-            {lang === 'ru' ? 'Станции сервис-печати и резервирование (r_keeper)' : 'Сервис-басып чыгаруу станциялары'}
-          </strong>
+          <div>
+            <strong style={{ fontSize: 15 }}>
+              {lang === 'ru' ? 'Станции сервис-печати и резервирование (r_keeper)' : 'Сервис-басып чыгаруу станциялары'}
+            </strong>
+            {!canManageStations && (
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                {tx(UI.common.viewOnly, lang)}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="card card-pad" style={{ marginBottom: 14 }}>
@@ -218,8 +231,9 @@ export const KitchenModule: React.FC = () => {
               </div>
               <button
                 type="button"
+                disabled={!canManageStations}
                 className={`switch-btn ${hardwareSettings.mutePrintSounds ? 'on' : ''}`}
-                onClick={() => updateHardwareSettings({ mutePrintSounds: !hardwareSettings.mutePrintSounds })}
+                onClick={() => canManageStations && updateHardwareSettings({ mutePrintSounds: !hardwareSettings.mutePrintSounds })}
               >
                 <span className="switch-thumb" />
               </button>
@@ -236,8 +250,9 @@ export const KitchenModule: React.FC = () => {
               </div>
               <button
                 type="button"
+                disabled={!canManageStations}
                 className={`switch-btn ${hardwareSettings.printTwoCopies ? 'on' : ''}`}
-                onClick={() => updateHardwareSettings({ printTwoCopies: !hardwareSettings.printTwoCopies })}
+                onClick={() => canManageStations && updateHardwareSettings({ printTwoCopies: !hardwareSettings.printTwoCopies })}
               >
                 <span className="switch-thumb" />
               </button>
@@ -254,8 +269,9 @@ export const KitchenModule: React.FC = () => {
               </div>
               <button
                 type="button"
+                disabled={!canManageStations}
                 className={`switch-btn ${hardwareSettings.autoArchiveLocal ? 'on' : ''}`}
-                onClick={() => updateHardwareSettings({ autoArchiveLocal: !hardwareSettings.autoArchiveLocal })}
+                onClick={() => canManageStations && updateHardwareSettings({ autoArchiveLocal: !hardwareSettings.autoArchiveLocal })}
               >
                 <span className="switch-thumb" />
               </button>
@@ -272,8 +288,9 @@ export const KitchenModule: React.FC = () => {
               </div>
               <button
                 type="button"
+                disabled={!canManageStations}
                 className={`switch-btn ${hardwareSettings.autoDownloadReceiptFile ? 'on' : ''}`}
-                onClick={() => updateHardwareSettings({ autoDownloadReceiptFile: !hardwareSettings.autoDownloadReceiptFile })}
+                onClick={() => canManageStations && updateHardwareSettings({ autoDownloadReceiptFile: !hardwareSettings.autoDownloadReceiptFile })}
               >
                 <span className="switch-thumb" />
               </button>
@@ -288,7 +305,12 @@ export const KitchenModule: React.FC = () => {
                 <span className={`pill ${st.online ? 'pill-dark' : ''}`}>
                   <Printer size={12} /> {st.online ? (lang === 'ru' ? 'В сети' : 'Онлайн') : (lang === 'ru' ? 'Оффлайн → Резерв' : 'Оффлайн → Резерв')}
                 </span>
-                <button type="button" className={`switch-btn ${st.online ? 'on' : ''}`} onClick={() => togglePrintStation(st.id)}>
+                <button
+                  type="button"
+                  disabled={!canManageStations}
+                  className={`switch-btn ${st.online ? 'on' : ''}`}
+                  onClick={() => canManageStations && togglePrintStation(st.id)}
+                >
                   <span className="switch-thumb" />
                 </button>
               </div>
@@ -311,7 +333,7 @@ export const KitchenModule: React.FC = () => {
 
   // Stop-List tab
   const filteredDishes = dishes.filter((d) => {
-    const matchesSearch = !q || tx(d.name, lang).toLowerCase().includes(q) || d.code.includes(q);
+    const matchesSearch = !q || tx(d.name, lang).toLowerCase().includes(q) || d.code.toLowerCase().includes(q);
     const matchesFlag = !canViewFlagged || !onlyFlagged || Boolean(d.flagged);
     return matchesSearch && matchesFlag;
   });
@@ -376,7 +398,14 @@ export const KitchenModule: React.FC = () => {
                     min={0}
                     onChange={(e) => {
                       const val = e.target.value;
-                      setDishLimit(d.id, val === '' ? undefined : Math.max(0, Number(val)));
+                      if (val === '') {
+                        setDishLimit(d.id, undefined);
+                        return;
+                      }
+                      const parsed = Math.floor(Number(val));
+                      if (Number.isFinite(parsed)) {
+                        setDishLimit(d.id, Math.max(0, parsed));
+                      }
                     }}
                   />
                   {canEditStop && d.remainingLimit !== undefined && (
@@ -453,9 +482,16 @@ export const KitchenModule: React.FC = () => {
                         value={d.remainingLimit ?? ''}
                         placeholder="∞"
                         min={0}
-                        onChange={(e) => {
+                      onChange={(e) => {
                           const val = e.target.value;
-                          setDishLimit(d.id, val === '' ? undefined : Math.max(0, Number(val)));
+                          if (val === '') {
+                            setDishLimit(d.id, undefined);
+                            return;
+                          }
+                          const parsed = Math.floor(Number(val));
+                          if (Number.isFinite(parsed)) {
+                            setDishLimit(d.id, Math.max(0, parsed));
+                          }
                         }}
                       />
                       {canEditStop && d.remainingLimit !== undefined && (

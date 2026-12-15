@@ -148,10 +148,25 @@ export interface OrderItem {
   note: string;
   sentToKitchen: boolean;
   stationId: PrintStationId;
+  originTableNumber?: string;
+  originOrderNumber?: string;
+  editedAt?: string;
+  editedBy?: string;
 }
 
 export type GuestOriginType = 'local' | 'foreign';
 export type ForeignCurrency = 'KGS' | 'USD' | 'EUR' | 'KZT' | 'RUB';
+
+export interface PaidSubCheckRecord {
+  checkId: string;
+  checkNumber: string;
+  paidAt: string;
+  closedBy: string;
+  guestLabel: string;
+  payments: PaymentSplit[];
+  total: number;
+  items: CheckLineSnapshot[];
+}
 
 export interface OrderTicket {
   id: string;
@@ -160,6 +175,8 @@ export interface OrderTicket {
   tableId?: string;
   tableNumber?: string;
   waiter: string;
+  createdBy: string;
+  createdById: string;
   guestsCount: number;
   openedAt: string;
   precheckRequested: boolean;
@@ -170,6 +187,10 @@ export interface OrderTicket {
   guestOrigin?: GuestOriginType;
   foreignCurrency?: ForeignCurrency;
   takenViaMobile?: boolean;
+  mergedFromTables?: string[];
+  tableNote?: string;
+  paidHistory?: PaidSubCheckRecord[];
+  eventLog?: string[];
 }
 
 export type PaymentMethod = 'cash' | 'card' | 'qr' | 'bonus' | 'house_comp';
@@ -185,17 +206,42 @@ export interface CheckLineSnapshot {
   name: LText;
   qty: number;
   lineTotal: number;
+  unitPrice?: number;
+  guestSeat?: number;
+  modifiersText?: string;
+  note?: string;
+  foodCost?: number;
+  grossProfit?: number;
+}
+
+export interface CheckIngredientUsage {
+  ingredientId: string;
+  name: LText;
+  warehouseId: WarehouseZoneId;
+  qtyUsed: number;
+  unit: LText;
+  unitCost: number;
+  totalCost: number;
+  stockAfter: number;
+  dishName?: LText;
 }
 
 export interface ClosedCheck {
   id: string;
   checkNumber: string;
   orderNumber: string;
+  date: string;
+  tableId?: string;
+  tableNumber?: string;
   tableLabel: LText;
   waiter: string;
+  createdBy: string;
+  closedBy: string;
+  openedAt?: string;
   closedAt: string;
   subtotal: number;
   discountAmount: number;
+  surchargeAmount?: number;
   total: number;
   payments: PaymentSplit[];
   itemsCount: number;
@@ -205,7 +251,15 @@ export interface ClosedCheck {
   compNominalValue?: number;
   guestOrigin?: GuestOriginType;
   foreignCurrency?: ForeignCurrency;
+  isPartialSplit?: boolean;
+  splitGuestLabel?: string;
+  previousPaidTotal?: number;
+  previousPaidItems?: CheckLineSnapshot[];
+  foodCostTotal: number;
+  grossProfit: number;
+  ingredientBreakdown: CheckIngredientUsage[];
   itemsSnapshot?: CheckLineSnapshot[];
+  eventLog?: string[];
   copiesPrinted?: number;
   archivedLocally?: boolean;
   archivedAt?: string;
@@ -336,6 +390,68 @@ export interface StockDocument {
   checkNumber?: string;
 }
 
+export interface StockMovement {
+  id: string;
+  date: string;
+  time: string;
+  direction: 'in' | 'out' | 'neutral';
+  type: StockDocType;
+  ingredientId: string;
+  ingredientName: LText;
+  warehouseId: WarehouseZoneId;
+  qtyDelta: number;
+  unit: LText;
+  unitCost: number;
+  totalCost: number;
+  stockBefore: number;
+  stockAfter: number;
+  supplierName?: string;
+  paymentMethod?: 'cash' | 'card' | 'transfer';
+  checkNumber?: string;
+  dishName?: LText;
+  actorName: string;
+  note?: LText;
+}
+
+export type ExpenseCategory =
+  | 'procurement'
+  | 'bar_supply'
+  | 'bakery_supply'
+  | 'salary'
+  | 'rent_utilities'
+  | 'equipment'
+  | 'marketing'
+  | 'other';
+
+export interface ExpenseEntry {
+  id: string;
+  date: string;
+  time: string;
+  category: ExpenseCategory;
+  title: LText;
+  amount: number;
+  paymentMethod: 'cash' | 'card' | 'transfer';
+  supplierOrRecipient: string;
+  linkedStockDocId?: string;
+  actorName: string;
+  note?: string;
+}
+
+export type AuditEventCategory = 'table' | 'order' | 'dish' | 'check' | 'stock' | 'expense' | 'account';
+
+export interface AuditEvent {
+  id: string;
+  date: string;
+  time: string;
+  category: AuditEventCategory;
+  actorName: string;
+  actorRole: StaffRoleKey;
+  targetLabel: string;
+  action: string;
+  details: string;
+  amount?: number;
+}
+
 // 7. Guests & Loyalty
 export interface GuestProfile {
   id: string;
@@ -393,18 +509,25 @@ export interface CashDrawerOp {
   reason: LText;
   time: string;
   author: string;
+  linkedExpenseId?: string;
 }
 
-export type StaffRoleKey = 'admin' | 'head_chef' | 'waiter' | 'bakery_cook';
+export type StaffRoleKey = 'owner' | 'admin' | 'cashier' | 'head_chef' | 'waiter' | 'bakery_cook';
 
 export interface StaffPermissions {
   canVoidCheck: boolean;
+  canCancelOrder: boolean;
+  canEditSentItems: boolean;
   canApplyDiscount: boolean;
   canEditStopList: boolean;
   canCloseShift: boolean;
   canViewFlaggedDishes: boolean;
   canManageOnlineMenu: boolean;
   canManageInventory: boolean;
+  canManageExpenses: boolean;
+  canManageTables: boolean;
+  canManageAccounts: boolean;
+  canViewFinancials: boolean;
   canUseHouseComp: boolean;
 }
 
@@ -412,12 +535,17 @@ export interface StaffMember {
   id: string;
   name: string;
   initials: string;
+  login: string;
   role: LText;
   roleKey: StaffRoleKey;
+  accountStatus: 'active' | 'pending' | 'blocked';
+  registeredAt: string;
+  lastLoginAt?: string;
   sharedPairNames?: string[];
   pinCode: string;
   onShift: boolean;
   ordersServed: number;
+  checksClosed?: number;
   salesTotal: number;
   permissions: StaffPermissions;
 }

@@ -11,16 +11,21 @@ import { OperationsModule } from './components/Modules/OperationsModule';
 import { PosModule } from './components/Modules/PosModule';
 import { ReportsModule } from './components/Modules/ReportsModule';
 import { RestaurantProvider, useRestaurant } from './store/RestaurantContext';
+import { getFirstAllowedModule, isModuleAllowed } from './utils/permissions';
 
 const ActiveRestaurantView: React.FC = () => {
-  const { activeModule, lang } = useRestaurant();
+  const { activeModule, currentStaff, lang } = useRestaurant();
 
   useEffect(() => {
     document.title = lang === 'ru' ? 'Restaurant CRM — Прототип' : 'Restaurant CRM — Прототип (КЫР)';
     document.documentElement.lang = lang;
   }, [lang]);
 
-  switch (activeModule) {
+  const effectiveModule = isModuleAllowed(currentStaff.roleKey, activeModule)
+    ? activeModule
+    : getFirstAllowedModule(currentStaff.roleKey);
+
+  switch (effectiveModule) {
     case 'floor':
       return <FloorModule />;
     case 'pos':

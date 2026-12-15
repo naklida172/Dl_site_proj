@@ -5,7 +5,6 @@
   --bg-surface-soft: #F9FAFB;
   --bg-well: #F1F3F6;
   --bg-hover: #F3F4F6;
-  --bg-selected: #ECEFF3;
 
   --border: #E2E5EB;
   --border-strong: #CFD4DD;
@@ -17,6 +16,10 @@
   --accent: #252C37;
   --accent-hover: #14181F;
   --accent-fg: #FFFFFF;
+
+  --success: #15803d;
+  --warning: #d97706;
+  --danger: #b42318;
 
   --pill-bg: #EEF0F4;
   --pill-fg: #343C47;
@@ -767,6 +770,11 @@ button {
   transform: translateX(16px);
 }
 
+.switch-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Floor Plan Dot-Grid Canvas */
 .floor-layout {
   display: grid;
@@ -1276,29 +1284,6 @@ button {
   padding: 6px 6px;
 }
 
-.pos-mobile-context {
-  padding: 9px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pos-mobile-sticky-bar {
-  position: sticky;
-  bottom: 0;
-  margin-top: 8px;
-  padding: 10px 12px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  z-index: 15;
-}
-
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1708,6 +1693,7 @@ button {
 
   .modal-foot {
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    flex-wrap: wrap;
   }
 
   .modal-foot .btn {
@@ -1859,8 +1845,31 @@ button {
     width: 100%;
   }
 
+  .mobile-action-grid .seg-control {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
   .mobile-action-grid .btn {
     width: 100%;
+  }
+
+  .dual-receipt-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .online-menu-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-box.modal-wide {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .table-group-head {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 
@@ -1934,19 +1943,122 @@ button {
   background: var(--bg-surface-soft);
 }
 
-@media (max-width: 768px) {
-  .dual-receipt-grid {
-    grid-template-columns: 1fr;
-  }
+/* Deep POS, Table Grouping, Cashflow & Audit Extensions */
+.modal-box.modal-wide {
+  max-width: 880px;
+}
 
-  .online-menu-grid {
-    grid-template-columns: 1fr;
-  }
+.table-group-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.table-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg-surface-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.paid-summary-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.movement-in {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.movement-out {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.expense-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.audit-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.pill-filter:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.pill-filter.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.pill-warn {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
 }
 
 @media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   body * {
     visibility: hidden;
+  }
+
+  .modal-overlay,
+  .modal-box,
+  .modal-body {
+    position: static !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
   }
 
   .receipt-print-sheet,
