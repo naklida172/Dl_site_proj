@@ -68,6 +68,8 @@ import {
   StockDocument,
   StockMovement,
   SupplierItem,
+  SupplyDeliveryLine,
+  SupplyDeliveryReport,
   TableShape,
   TechCard,
   ToastMessage,
@@ -114,6 +116,7 @@ import {
   SEED_STOCK_DOCS,
   SEED_STOCK_MOVEMENTS,
   SEED_SUPPLIERS,
+  SEED_SUPPLY_REPORTS,
   SEED_TABLES,
   SEED_TECHCARDS,
   SEED_WEEKLY_SHIFTS,
@@ -122,7 +125,7 @@ import { RESTAURANT_MODULES, UI, tx } from '../i18n/translations';
 import { TODAY_DISPLAY, TODAY_ISO, nextId, nowHHMM, roundQty } from '../utils/dateTime';
 import { computeIngredientDeductions } from '../utils/inventoryMath';
 import { calcItemsTotals, getOrderItemLineTotal } from '../utils/orderMath';
-import { getFirstAllowedModule, isModuleAllowed } from '../utils/permissions';
+import { getFirstAllowedModule, getFirstAllowedTab, isModuleAllowed, isTabAllowed } from '../utils/permissions';
 import {
   buildWhatsAppUrl,
   downloadReceiptFile,
@@ -308,6 +311,7 @@ interface RestaurantContextType {
   expenses: ExpenseEntry[];
   auditEvents: AuditEvent[];
   suppliers: SupplierItem[];
+  supplyReports: SupplyDeliveryReport[];
   addIngredient: (item: Omit<IngredientStock, 'id'>) => void;
   updateIngredient: (id: string, patch: Partial<Omit<IngredientStock, 'id'>>) => void;
   deleteIngredient: (id: string) => void;
@@ -333,6 +337,13 @@ interface RestaurantContextType {
   toggleStockDocStatus: (docId: string) => void;
   addSupplier: (s: Omit<SupplierItem, 'id'>) => void;
   orderFromSupplier: (supplierId: string) => void;
+  addSupplyDeliveryReport: (input: {
+    supplierName: string;
+    warehouseId: WarehouseZoneId;
+    items: Omit<SupplyDeliveryLine, 'id'>[];
+    note?: string;
+  }) => void;
+  verifySupplyDeliveryReport: (reportId: string) => void;
 
   // Guests, Marketing & Banquets
   guests: GuestProfile[];
@@ -457,6 +468,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [expenses, setExpenses] = useState<ExpenseEntry[]>(SEED_EXPENSES);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(SEED_AUDIT_EVENTS);
   const [suppliers, setSuppliers] = useState<SupplierItem[]>(SEED_SUPPLIERS);
+  const [supplyReports, setSupplyReports] = useState<SupplyDeliveryReport[]>(SEED_SUPPLY_REPORTS);
 
   const [guests, setGuests] = useState<GuestProfile[]>(SEED_GUESTS);
   const [discounts, setDiscounts] = useState<DiscountRule[]>(SEED_DISCOUNTS);
@@ -660,7 +672,10 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const fallbackMod = getFirstAllowedModule(found.roleKey);
       const modDef = RESTAURANT_MODULES.find((x) => x.id === fallbackMod);
       setActiveModuleState(fallbackMod);
-      if (modDef) setActiveTab(modDef.tabs[0].id);
+      if (modDef) setActiveTab(getFirstAllowedTab(found.roleKey, fallbackMod, modDef.tabs));
+    } else if (!isTabAllowed(found.roleKey, activeModule, activeTab)) {
+      const modDef = RESTAURANT_MODULES.find((x) => x.id === activeModule);
+      if (modDef) setActiveTab(getFirstAllowedTab(found.roleKey, activeModule, modDef.tabs));
     }
     setAuditEvents((prev) => [
       {
@@ -865,7 +880,11 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setActiveModuleState(allowedMod);
     const modDef = RESTAURANT_MODULES.find((x) => x.id === allowedMod);
     if (modDef) {
-      setActiveTab(tabId ?? modDef.tabs[0].id);
+      const nextTab =
+        tabId && isTabAllowed(currentStaffRef.current.roleKey, allowedMod, tabId)
+          ? tabId
+          : getFirstAllowedTab(currentStaffRef.current.roleKey, allowedMod, modDef.tabs);
+      setActiveTab(nextTab);
     }
     setSearchQuery('');
   }, []);
@@ -2790,6 +2809,139 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     });
   };
 
+  const addSupplyDeliveryReport: RestaurantContextType['addSupplyDeliveryReport'] = (input) => {
+    if (!requirePerm('canReportSupplyDelivery')) return;
+    const cleanSupplier = input.supplierName.trim();
+    if (!cleanSupplier || input.items.length === 0) return;
+
+    const time = nowHHMM();
+    const reportNumber = `ПСТ-${String(supplyReports.length + 1).padStart(3, '0')}`;
+    const items: SupplyDeliveryLine[] = input.items.map((it, idx) => ({
+      ...it,
+      id: nextId(`srl-${idx}`),
+    }));
+
+    const newReport: SupplyDeliveryReport = {
+      id: nextId('sr'),
+      reportNumber,
+      date: TODAY_DISPLAY,
+      time,
+      supplierName: cleanSupplier,
+      warehouseId: input.warehouseId,
+      items,
+      note: input.note?.trim() || undefined,
+      reportedBy: actorName,
+      status: 'reported',
+    };
+
+    setSupplyReports((prev) => [newReport, ...prev]);
+
+    const hasIssues = items.some((it) => it.condition !== 'ok');
+    const summaryText = items.map((it) => `${it.name} ${it.qty} ${it.unit}`).join(', ');
+    setAlerts((prev) => [
+      {
+        id: nextId('al-sup'),
+        source: { ru: 'Поставка · Грузчик', ky: 'Жеткирүү · Жүк ташуучу' },
+        title: {
+          ru: `${reportNumber} (${cleanSupplier}): ${summaryText}${hasIssues ? ' · Есть замечания' : ''}`,
+          ky: `${reportNumber} (${cleanSupplier}): ${summaryText}`,
+        },
+        time,
+        read: false,
+      },
+      ...prev,
+    ]);
+
+    logAudit(
+      'stock',
+      `${reportNumber} · ${cleanSupplier}`,
+      'Отчёт грузчика о доставке',
+      `${tx(UI.warehouseZones[input.warehouseId], 'ru')}: ${summaryText}`
+    );
+  };
+
+  const verifySupplyDeliveryReport = (reportId: string) => {
+    if (!requirePerm('canManageInventory')) return;
+    const report = supplyReports.find((r) => r.id === reportId);
+    if (!report || report.status === 'verified') return;
+
+    const time = nowHHMM();
+    setSupplyReports((prev) =>
+      prev.map((r) =>
+        r.id === reportId
+          ? { ...r, status: 'verified', verifiedBy: actorName, verifiedAt: `${TODAY_DISPLAY} ${time}` }
+          : r
+      )
+    );
+
+    const matchedUpdates = report.items.filter((it) => Boolean(it.ingredientId));
+    if (matchedUpdates.length > 0) {
+      let totalValue = 0;
+      const newMovements: StockMovement[] = [];
+      const nextIngredients = ingredients.map((ing) => {
+        const line = matchedUpdates.find((l) => l.ingredientId === ing.id);
+        if (!line) return ing;
+        const prevStock = roundQty(ing.inStock);
+        const added = roundQty(line.qty);
+        const nextStock = roundQty(prevStock + added);
+        const lineCost = Math.round(added * ing.costPerUnit);
+        totalValue += lineCost;
+        newMovements.push({
+          id: nextId('sm-sup'),
+          date: TODAY_ISO,
+          time,
+          direction: 'in',
+          type: 'receipt',
+          ingredientId: ing.id,
+          ingredientName: ing.name,
+          warehouseId: ing.warehouseId,
+          qtyDelta: added,
+          unit: ing.unit,
+          unitCost: ing.costPerUnit,
+          totalCost: lineCost,
+          stockBefore: prevStock,
+          stockAfter: nextStock,
+          supplierName: report.supplierName,
+          actorName,
+          note: `${report.reportNumber} (${report.reportedBy})`,
+        });
+        return { ...ing, inStock: nextStock };
+      });
+
+      setIngredients(nextIngredients);
+      if (newMovements.length > 0) {
+        setStockMovements((prev) => [...newMovements, ...prev]);
+      }
+
+      docSeqRef.current += 1;
+      setStockDocs((prev) => [
+        {
+          id: nextId('sd-sup'),
+          number: `ПН-${String(docSeqRef.current).padStart(4, '0')}`,
+          type: 'receipt',
+          warehouse: UI.warehouseZones[report.warehouseId],
+          date: TODAY_DISPLAY,
+          itemsCount: report.items.length,
+          totalAmount: totalValue,
+          status: 'conducted',
+          responsible: actorName,
+          note: {
+            ru: `Принято по отчёту ${report.reportNumber} (${report.supplierName})`,
+            ky: `${report.reportNumber} отчёту боюнча кабыл алынды`,
+          },
+        },
+        ...prev,
+      ]);
+    }
+
+    logAudit(
+      'stock',
+      `${report.reportNumber} · ${report.supplierName}`,
+      'Приёмка поставки на склад',
+      `Отчитался: ${report.reportedBy} · Принял: ${actorName}`
+    );
+  };
+
   // Guests, Marketing & Banquets
   const addGuest = (g: Omit<GuestProfile, 'id'>) => {
     setGuests((prev) => [{ ...g, id: nextId('g') }, ...prev]);
@@ -3078,6 +3230,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       expenses,
       auditEvents,
       suppliers,
+      supplyReports,
       addIngredient,
       updateIngredient,
       deleteIngredient,
@@ -3091,6 +3244,8 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       toggleStockDocStatus,
       addSupplier,
       orderFromSupplier,
+      addSupplyDeliveryReport,
+      verifySupplyDeliveryReport,
       guests,
       discounts,
       reviews,
@@ -3179,6 +3334,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       expenses,
       auditEvents,
       suppliers,
+      supplyReports,
       guests,
       discounts,
       reviews,

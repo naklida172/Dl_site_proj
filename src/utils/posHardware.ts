@@ -30,6 +30,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: true,
     canViewFinancials: true,
     canUseHouseComp: true,
+    canReportSupplyDelivery: true,
   },
   admin: {
     canVoidCheck: true,
@@ -46,6 +47,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: true,
     canViewFinancials: true,
     canUseHouseComp: true,
+    canReportSupplyDelivery: true,
   },
   cashier: {
     canVoidCheck: true,
@@ -62,6 +64,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: false,
     canViewFinancials: true,
     canUseHouseComp: true,
+    canReportSupplyDelivery: false,
   },
   head_chef: {
     canVoidCheck: false,
@@ -78,6 +81,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: false,
     canViewFinancials: false,
     canUseHouseComp: false,
+    canReportSupplyDelivery: true,
   },
   waiter: {
     canVoidCheck: false,
@@ -94,6 +98,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: false,
     canViewFinancials: false,
     canUseHouseComp: false,
+    canReportSupplyDelivery: false,
   },
   bakery_cook: {
     canVoidCheck: false,
@@ -110,6 +115,24 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: false,
     canViewFinancials: false,
     canUseHouseComp: false,
+    canReportSupplyDelivery: true,
+  },
+  loader: {
+    canVoidCheck: false,
+    canCancelOrder: false,
+    canEditSentItems: false,
+    canApplyDiscount: false,
+    canEditStopList: false,
+    canCloseShift: false,
+    canViewFlaggedDishes: false,
+    canManageOnlineMenu: false,
+    canManageInventory: false,
+    canManageExpenses: false,
+    canManageTables: false,
+    canManageAccounts: false,
+    canViewFinancials: false,
+    canUseHouseComp: false,
+    canReportSupplyDelivery: true,
   },
 };
 
@@ -120,7 +143,7 @@ export function loadStoredAccounts(fallback: StaffMember[]): StaffMember[] {
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return fallback;
-    return parsed
+    const mapped = parsed
       .filter((item): item is Partial<StaffMember> => Boolean(item && typeof item === 'object'))
       .map((m, idx) => {
         const roleKey: StaffRoleKey =
@@ -150,6 +173,12 @@ export function loadStoredAccounts(fallback: StaffMember[]): StaffMember[] {
           },
         };
       });
+    const missingSeedLoaders = fallback.filter(
+      (f) =>
+        f.roleKey === 'loader' &&
+        !mapped.some((m) => m.id === f.id || m.login.toLowerCase() === f.login.toLowerCase())
+    );
+    return [...mapped, ...missingSeedLoaders];
   } catch {
     return fallback;
   }

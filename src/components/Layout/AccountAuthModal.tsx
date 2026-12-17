@@ -136,7 +136,7 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({ open, onClos
                   required
                   value={loginInput}
                   onChange={(e) => setLoginInput(e.target.value)}
-                  placeholder="owner, aizhan, bekzat..."
+                  placeholder="owner, aizhan, loader..."
                 />
               </div>
               <div className="field" style={{ width: 120 }}>
@@ -308,6 +308,7 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({ open, onClos
                   <option value="cashier">{tx(UI.roles.cashier, lang)}</option>
                   <option value="bakery_cook">{tx(UI.roles.bakery_cook, lang)}</option>
                   <option value="head_chef">{tx(UI.roles.head_chef, lang)}</option>
+                  <option value="loader">{tx(UI.roles.loader, lang)}</option>
                   {canManageAccounts && <option value="admin">{tx(UI.roles.admin, lang)}</option>}
                   {currentStaff.roleKey === 'owner' && <option value="owner">{tx(UI.roles.owner, lang)}</option>}
                 </select>

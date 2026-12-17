@@ -22,6 +22,7 @@ const ALL_ROLES: StaffRoleKey[] = [
   'head_chef',
   'waiter',
   'bakery_cook',
+  'loader',
 ];
 
 const PERM_KEYS: { key: keyof StaffPermissions; label: { ru: string; ky: string } }[] = [
@@ -38,6 +39,7 @@ const PERM_KEYS: { key: keyof StaffPermissions; label: { ru: string; ky: string 
   { key: 'canViewFlaggedDishes', label: { ru: 'Отм. блюда', ky: 'Белгилүү тамак' } },
   { key: 'canManageOnlineMenu', label: { ru: 'Онлайн-меню', ky: 'Онлайн-меню' } },
   { key: 'canManageInventory', label: { ru: 'Склады', ky: 'Кампалар' } },
+  { key: 'canReportSupplyDelivery', label: { ru: 'Отчёт поставок', ky: 'Жеткирүү отчёту' } },
   { key: 'canManageAccounts', label: { ru: 'Аккаунты', ky: 'Аккаунттар' } },
 ];
 
