@@ -5,7 +5,7 @@
 | **Document Type** | Index / Documentation Hub |
 | **Project** | `restaurant-crm-prototype` (`Restaurant CRM — POS & Back`) |
 | **Version** | `1.0.0` |
-| **Last Updated** | `2026-12-20` |
+| **Last Updated** | `2026-12-21` |
 | **Audience** | Stakeholders, Restaurant Staff, Frontend Engineers, Release/DevOps |
 | **Status** | Active |
 
@@ -51,6 +51,7 @@ All documentation in `docs/` is structured according to the **Diátaxis** framew
 ### How-To Guides (Task-Oriented)
 - **[USER_GUIDE.md](./USER_GUIDE.md)** — Role-based operational workflows (Host, Waiter/Cashier, Kitchen KDS, Delivery Dispatcher, Back-Office Manager) and mobile PWA installation on Android/iOS.
 - **[DEPLOYMENT_AND_OPERATIONS.md](./DEPLOYMENT_AND_OPERATIONS.md)** — Production build pipeline, Firebase Hosting (`firebase.json`, `.firebaserc`), Service Worker caching (`rcrm-pwa-v1`), prototype security limits, and production readiness checklist.
+- **[SDLC_AND_CICD.md](./SDLC_AND_CICD.md)** — Iterative SDLC, feature development lifecycle, layered STLC testing lifecycle, and current vs. planned automated CI/CD graphs.
 - **[CONTRIBUTING_AND_MAINTENANCE.md](./CONTRIBUTING_AND_MAINTENANCE.md)** — Strict TypeScript rules, step-by-step extension guides (new module, sub-tab, bilingual `LText`, mobile layout parity), verification checklist, and technical roadmap.
 
 ### Reference (Information-Oriented)
