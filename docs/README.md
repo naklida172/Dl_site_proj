@@ -5,7 +5,7 @@
 | **Document Type** | Index / Documentation Hub |
 | **Project** | `restaurant-crm-prototype` (`Restaurant CRM — POS & Back`) |
 | **Version** | `1.0.0` |
-| **Last Updated** | `2026-12-15` |
+| **Last Updated** | `2026-12-20` |
 | **Audience** | Stakeholders, Restaurant Staff, Frontend Engineers, Release/DevOps |
 | **Status** | Active |
 
@@ -41,7 +41,9 @@ All documentation in `docs/` is structured according to the **Diátaxis** framew
 - **[COMMIT_8b6039d_DOCUMENTATION.md](./COMMIT_8b6039d_DOCUMENTATION.md)** — Detailed technical reference for split payments, house comps, bar/bakery warehouses, dual receipts, WhatsApp, and online menu.
 
 ### Testing
-- **[../tests/README.md](../tests/README.md)** — Starter Vitest unit testing guide (`npm test`, `npm run test:watch`) and starter test files covering date helpers, order math, permissions, and formatting.
+- **[ADVANCED_TESTING.md](./ADVANCED_TESTING.md)** — Year-4 Bachelor's presentation report covering property-based conservation tests, formal RBAC lattice verification, adversarial deserialization fuzzing, and defense Q&A.
+- **[TESTING.md](./TESTING.md)** — Full Vitest testing guide, type-checking setup (`tsconfig.test.json`), coverage map across the 8 core test files (79 tests), and honest limitations/roadmap.
+- **[../tests/README.md](../tests/README.md)** — Quick-start testing index (`npm test`, `npm run test:watch`, `npm run test:typecheck`).
 
 ### Tutorials (Learning-Oriented)
 - **[GETTING_STARTED.md](./GETTING_STARTED.md)** — Prerequisites, installation, npm scripts (`dev`, `build`, `preview`, `deploy`), dependency inventory, local mobile/PWA testing, and troubleshooting.
@@ -58,6 +60,7 @@ All documentation in `docs/` is structured according to the **Diátaxis** framew
 
 ### Explanation (Understanding-Oriented)
 - **[ARCHITECTURE.md](./ARCHITECTURE.md)** — System architecture, component hierarchy, cross-module data flow diagrams, responsive dual-mode design, PWA architecture, and Architecture Decision Records (ADR-001 to ADR-004).
+- **[Architecture_Diagrams/README.md](./Architecture_Diagrams/README.md)** — Detailed Mermaid diagram pack: Conceptual, Component, Deployment, Sequence, and Data Flow Diagrams (`DFD`).
 
 ### Release History
 - **[CHANGELOG.md](./CHANGELOG.md)** — Keep a Changelog history mapped directly to Git commits and unreleased mobile/PWA changes.
