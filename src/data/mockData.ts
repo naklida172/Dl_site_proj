@@ -40,6 +40,7 @@ import {
   StockDocument,
   StockMovement,
   SupplierItem,
+  SupplyDeliveryReport,
   TechCard,
 } from '../types';
 import { ROLE_DEFAULT_PERMISSIONS } from '../utils/posHardware';
@@ -1560,6 +1561,22 @@ export const SEED_STAFF: StaffMember[] = [
     permissions: ROLE_DEFAULT_PERMISSIONS.bakery_cook,
   },
   {
+    id: 'st_loader',
+    name: 'Улан Беков',
+    initials: 'УБ',
+    login: 'loader',
+    role: { ru: 'Грузчик (врем. роль)', ky: 'Жүк ташуучу (убактылуу роль)' },
+    roleKey: 'loader',
+    accountStatus: 'active',
+    registeredAt: '2026-12-17',
+    pinCode: '8080',
+    onShift: true,
+    ordersServed: 0,
+    checksClosed: 0,
+    salesTotal: 0,
+    permissions: ROLE_DEFAULT_PERMISSIONS.loader,
+  },
+  {
     id: 'st_pending',
     name: 'Нурлан Сыдыков',
     initials: 'НС',
@@ -2214,5 +2231,39 @@ export const SEED_AUDIT_EVENTS: AuditEvent[] = [
     action: 'Приход товара и расход средств',
     details: 'Кофе Arabica +6 кг · Asia Coffee Roasters (оплата картой)',
     amount: 11700,
+  },
+];
+
+export const SEED_SUPPLY_REPORTS: SupplyDeliveryReport[] = [
+  {
+    id: 'sr1',
+    reportNumber: 'ПСТ-001',
+    date: '17.12.2026',
+    time: '08:40',
+    supplierName: 'ОсОО «Фреш Маркет»',
+    warehouseId: 'kitchen',
+    items: [
+      { id: 'srl1', ingredientId: 'ing2', name: 'Баранина мякоть', qty: 10, unit: 'кг', condition: 'ok' },
+      { id: 'srl2', ingredientId: 'ing4', name: 'Креветки тигровые 16/20', qty: 3, unit: 'кг', condition: 'shortage' },
+    ],
+    note: 'Поставщик привёз 3 кг креветок вместо заказанных 5 кг',
+    reportedBy: 'Улан Беков',
+    status: 'reported',
+  },
+  {
+    id: 'sr2',
+    reportNumber: 'ПСТ-002',
+    date: '16.12.2026',
+    time: '09:15',
+    supplierName: 'Asia Coffee Roasters',
+    warehouseId: 'bar',
+    items: [
+      { id: 'srl3', ingredientId: 'ing6', name: 'Кофе зерновой Arabica', qty: 6, unit: 'кг', condition: 'ok' },
+    ],
+    note: 'Упаковки целые, накладная сдана на бар',
+    reportedBy: 'Улан Беков',
+    status: 'verified',
+    verifiedBy: 'Каныкей Усенова',
+    verifiedAt: '16.12.2026 09:25',
   },
 ];

@@ -512,7 +512,14 @@ export interface CashDrawerOp {
   linkedExpenseId?: string;
 }
 
-export type StaffRoleKey = 'owner' | 'admin' | 'cashier' | 'head_chef' | 'waiter' | 'bakery_cook';
+export type StaffRoleKey =
+  | 'owner'
+  | 'admin'
+  | 'cashier'
+  | 'head_chef'
+  | 'waiter'
+  | 'bakery_cook'
+  | 'loader';
 
 export interface StaffPermissions {
   canVoidCheck: boolean;
@@ -529,6 +536,7 @@ export interface StaffPermissions {
   canManageAccounts: boolean;
   canViewFinancials: boolean;
   canUseHouseComp: boolean;
+  canReportSupplyDelivery: boolean;
 }
 
 export interface StaffMember {
@@ -725,4 +733,31 @@ export interface StaffAbsence {
   from: string;
   to: string;
   comment: LText;
+}
+
+// 14. Supply Delivery Reports (Loader temp role + Warehouse receipt verification)
+export type DeliveryItemCondition = 'ok' | 'shortage' | 'damaged';
+
+export interface SupplyDeliveryLine {
+  id: string;
+  ingredientId?: string;
+  name: string;
+  qty: number;
+  unit: string;
+  condition: DeliveryItemCondition;
+}
+
+export interface SupplyDeliveryReport {
+  id: string;
+  reportNumber: string;
+  date: string;
+  time: string;
+  supplierName: string;
+  warehouseId: WarehouseZoneId;
+  items: SupplyDeliveryLine[];
+  note?: string;
+  reportedBy: string;
+  status: 'reported' | 'verified';
+  verifiedBy?: string;
+  verifiedAt?: string;
 }

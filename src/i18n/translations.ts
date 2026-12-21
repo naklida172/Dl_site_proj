@@ -109,6 +109,7 @@ export const RESTAURANT_MODULES: ModuleDef[] = [
       { id: 'cashflow', label: { ru: 'Приход / Уход и Расходы', ky: 'Кирим / Чыгым жана Чыгыш' } },
       { id: 'docs', label: { ru: 'Накладные и чеки', ky: 'Коштомо кагаздар' } },
       { id: 'suppliers', label: { ru: 'Поставщики', ky: 'Жеткирүүчүлөр' } },
+      { id: 'supply_reports', label: { ru: 'Отчёт по поставкам', ky: 'Жеткирүүлөр отчёту' } },
     ],
   },
   {
@@ -226,6 +227,12 @@ export const UI = {
     head_chef: { ru: 'Шеф-повар', ky: 'Баш ашпозчу' },
     waiter: { ru: 'Официант', ky: 'Официант' },
     bakery_cook: { ru: 'Повар выпечки (для двоих)', ky: 'Наабайкана ашпозчусу (экөө үчүн)' },
+    loader: { ru: 'Грузчик (врем. роль)', ky: 'Жүк ташуучу (убактылуу роль)' },
+  },
+  deliveryConditions: {
+    ok: { ru: 'В норме', ky: 'Жакшы' },
+    shortage: { ru: 'Недостача', ky: 'Жетишсиз' },
+    damaged: { ru: 'Брак / повреждено', ky: 'Бузулган' },
   },
   expenseCategories: {
     procurement: { ru: 'Закуп кухни', ky: 'Ашкана сатып алуусу' },

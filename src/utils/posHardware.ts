@@ -30,6 +30,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: true,
     canViewFinancials: true,
     canUseHouseComp: true,
+    canReportSupplyDelivery: true,
   },
   admin: {
     canVoidCheck: true,
@@ -46,6 +47,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: true,
     canViewFinancials: true,
     canUseHouseComp: true,
+    canReportSupplyDelivery: true,
   },
   cashier: {
     canVoidCheck: true,
@@ -62,6 +64,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: false,
     canViewFinancials: true,
     canUseHouseComp: true,
+    canReportSupplyDelivery: false,
   },
   head_chef: {
     canVoidCheck: false,
@@ -78,6 +81,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: false,
     canViewFinancials: false,
     canUseHouseComp: false,
+    canReportSupplyDelivery: true,
   },
   waiter: {
     canVoidCheck: false,
@@ -94,6 +98,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: false,
     canViewFinancials: false,
     canUseHouseComp: false,
+    canReportSupplyDelivery: false,
   },
   bakery_cook: {
     canVoidCheck: false,
@@ -110,6 +115,24 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRoleKey, StaffPermissions> = 
     canManageAccounts: false,
     canViewFinancials: false,
     canUseHouseComp: false,
+    canReportSupplyDelivery: true,
+  },
+  loader: {
+    canVoidCheck: false,
+    canCancelOrder: false,
+    canEditSentItems: false,
+    canApplyDiscount: false,
+    canEditStopList: false,
+    canCloseShift: false,
+    canViewFlaggedDishes: false,
+    canManageOnlineMenu: false,
+    canManageInventory: false,
+    canManageExpenses: false,
+    canManageTables: false,
+    canManageAccounts: false,
+    canViewFinancials: false,
+    canUseHouseComp: false,
+    canReportSupplyDelivery: true,
   },
 };
 
@@ -120,11 +143,28 @@ export function loadStoredAccounts(fallback: StaffMember[]): StaffMember[] {
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return fallback;
-    return parsed
-      .filter((item): item is Partial<StaffMember> => Boolean(item && typeof item === 'object'))
+    const mapped = parsed
+      .filter(
+        (item): item is Partial<StaffMember> =>
+          Boolean(item && typeof item === 'object' && !Array.isArray(item))
+      )
       .map((m, idx) => {
+        const rawRole = m.roleKey;
         const roleKey: StaffRoleKey =
-          m.roleKey && ROLE_DEFAULT_PERMISSIONS[m.roleKey] ? m.roleKey : 'waiter';
+          typeof rawRole === 'string' &&
+          Object.prototype.hasOwnProperty.call(ROLE_DEFAULT_PERMISSIONS, rawRole)
+            ? (rawRole as StaffRoleKey)
+            : 'waiter';
+        const defaults = ROLE_DEFAULT_PERMISSIONS[roleKey];
+        const sanitizedPermissions: StaffPermissions = { ...defaults };
+        if (m.permissions && typeof m.permissions === 'object' && !Array.isArray(m.permissions)) {
+          const rawPerms = m.permissions as unknown as Record<string, unknown>;
+          for (const key of Object.keys(defaults) as (keyof StaffPermissions)[]) {
+            if (typeof rawPerms[key] === 'boolean') {
+              sanitizedPermissions[key] = rawPerms[key] as boolean;
+            }
+          }
+        }
         return {
           id: typeof m.id === 'string' && m.id ? m.id : `st_${idx}`,
           name: typeof m.name === 'string' && m.name ? m.name : 'Сотрудник',
@@ -144,12 +184,16 @@ export function loadStoredAccounts(fallback: StaffMember[]): StaffMember[] {
           ordersServed: Number.isFinite(m.ordersServed) ? Number(m.ordersServed) : 0,
           checksClosed: Number.isFinite(m.checksClosed) ? Number(m.checksClosed) : 0,
           salesTotal: Number.isFinite(m.salesTotal) ? Number(m.salesTotal) : 0,
-          permissions: {
-            ...ROLE_DEFAULT_PERMISSIONS[roleKey],
-            ...(m.permissions ?? {}),
-          },
+          permissions: sanitizedPermissions,
         };
       });
+    if (mapped.length === 0) return fallback;
+    const missingSeedLoaders = fallback.filter(
+      (f) =>
+        f.roleKey === 'loader' &&
+        !mapped.some((m) => m.id === f.id || m.login.toLowerCase() === f.login.toLowerCase())
+    );
+    return [...mapped, ...missingSeedLoaders];
   } catch {
     return fallback;
   }

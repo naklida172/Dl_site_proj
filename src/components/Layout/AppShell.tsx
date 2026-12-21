@@ -27,7 +27,7 @@ import { RESTAURANT_MODULES, UI, tx } from '../../i18n/translations';
 import { useRestaurant } from '../../store/RestaurantContext';
 import { RestaurantModuleId } from '../../types';
 import { TODAY_DISPLAY } from '../../utils/dateTime';
-import { isModuleAllowed } from '../../utils/permissions';
+import { getFirstAllowedTab, isModuleAllowed, isTabAllowed } from '../../utils/permissions';
 import { AccountAuthModal } from './AccountAuthModal';
 import { ToastStack } from './Toast';
 
@@ -88,8 +88,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     if (!isModuleAllowed(currentStaff.roleKey, activeModule)) {
       const firstAllowed = RESTAURANT_MODULES.find((m) => isModuleAllowed(currentStaff.roleKey, m.id));
       if (firstAllowed) setActiveModule(firstAllowed.id);
+      return;
     }
-  }, [currentStaff.roleKey, activeModule, setActiveModule]);
+    if (!isTabAllowed(currentStaff.roleKey, activeModule, activeTab)) {
+      const mod = RESTAURANT_MODULES.find((m) => m.id === activeModule);
+      if (mod) setActiveTab(getFirstAllowedTab(currentStaff.roleKey, activeModule, mod.tabs));
+    }
+  }, [currentStaff.roleKey, activeModule, activeTab, setActiveModule, setActiveTab]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -107,6 +112,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const allowedModules = RESTAURANT_MODULES.filter((m) => isModuleAllowed(currentStaff.roleKey, m.id));
   const currentMod = allowedModules.find((m) => m.id === activeModule) ?? allowedModules[0] ?? RESTAURANT_MODULES[0];
+  const allowedTabs = currentMod.tabs.filter((tab) => isTabAllowed(currentStaff.roleKey, currentMod.id, tab.id));
   const frontMods = allowedModules.filter((m) => m.group === 'front');
   const backMods = allowedModules.filter((m) => m.group === 'back');
 
@@ -142,10 +148,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const getModuleCount = (id: RestaurantModuleId): number | undefined => moduleCounts[id];
 
+  const canUseSoundToggle =
+    isModuleAllowed(currentStaff.roleKey, 'pos') || isModuleAllowed(currentStaff.roleKey, 'kitchen');
+  const canViewAlerts = isModuleAllowed(currentStaff.roleKey, 'comms');
+
   const moreBadgeCount =
     (moreMods.some((m) => m.id === 'comms') ? moduleCounts.comms ?? 0 : 0) +
     (moreMods.some((m) => m.id === 'inventory') ? moduleCounts.inventory ?? 0 : 0) +
-    unreadAlerts;
+    (canViewAlerts ? unreadAlerts : 0);
   const isMoreModuleActive = !effectiveBottomMods.some((b) => b.id === activeModule);
   const showMobileSearch = mobileSearchOpen || searchQuery.length > 0;
 
@@ -342,34 +352,36 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             )}
 
-            <button
-              type="button"
-              className={`icon-btn desktop-only-flex ${hardwareSettings.mutePrintSounds ? '' : 'active'}`}
-              title={
-                hardwareSettings.mutePrintSounds
-                  ? lang === 'ru'
-                    ? 'Звук печати чеков выключен (нажмите, чтобы включить)'
-                    : 'Чек үнү өчүк'
-                  : lang === 'ru'
-                  ? 'Отключить раздражающий звук печати чеков'
-                  : 'Чек басуу үнүн өчүрүү'
-              }
-              onClick={() => {
-                const next = !hardwareSettings.mutePrintSounds;
-                updateHardwareSettings({ mutePrintSounds: next });
-                notify(
-                  next
+            {canUseSoundToggle && (
+              <button
+                type="button"
+                className={`icon-btn desktop-only-flex ${hardwareSettings.mutePrintSounds ? '' : 'active'}`}
+                title={
+                  hardwareSettings.mutePrintSounds
                     ? lang === 'ru'
-                      ? 'Звук печати чеков отключён'
-                      : 'Чек басуу үнү өчүрүлдү'
+                      ? 'Звук печати чеков выключен (нажмите, чтобы включить)'
+                      : 'Чек үнү өчүк'
                     : lang === 'ru'
-                    ? 'Звук печати чеков включён'
-                    : 'Чек басуу үнү күйгүзүлдү'
-                );
-              }}
-            >
-              {hardwareSettings.mutePrintSounds ? <VolumeX size={15} /> : <Volume2 size={15} />}
-            </button>
+                    ? 'Отключить раздражающий звук печати чеков'
+                    : 'Чек басуу үнүн өчүрүү'
+                }
+                onClick={() => {
+                  const next = !hardwareSettings.mutePrintSounds;
+                  updateHardwareSettings({ mutePrintSounds: next });
+                  notify(
+                    next
+                      ? lang === 'ru'
+                        ? 'Звук печати чеков отключён'
+                        : 'Чек басуу үнү өчүрүлдү'
+                      : lang === 'ru'
+                      ? 'Звук печати чеков включён'
+                      : 'Чек басуу үнү күйгүзүлдү'
+                  );
+                }}
+              >
+                {hardwareSettings.mutePrintSounds ? <VolumeX size={15} /> : <Volume2 size={15} />}
+              </button>
+            )}
 
             <div className="lang-switch desktop-only-flex" role="group" aria-label="Language switcher">
               <button
@@ -388,15 +400,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             </div>
 
-            <button
-              type="button"
-              className="icon-btn"
-              title={lang === 'ru' ? 'Оповещения' : 'Билдирмелер'}
-              onClick={() => handleSelectModule('comms', 'alerts')}
-            >
-              <Bell size={15} />
-              {unreadAlerts > 0 && <span className="notif-dot">{unreadAlerts}</span>}
-            </button>
+            {canViewAlerts && (
+              <button
+                type="button"
+                className="icon-btn"
+                title={lang === 'ru' ? 'Оповещения' : 'Билдирмелер'}
+                onClick={() => handleSelectModule('comms', 'alerts')}
+              >
+                <Bell size={15} />
+                {unreadAlerts > 0 && <span className="notif-dot">{unreadAlerts}</span>}
+              </button>
+            )}
 
             <button
               type="button"
@@ -436,7 +450,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         <div className="subnav-bar">
           <div className="subnav-pills">
-            {currentMod.tabs.map((tab) => (
+            {allowedTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -447,9 +461,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             ))}
           </div>
-          <span className="subnav-meta" style={{ fontSize: 11.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
-            {TODAY_DISPLAY} · {cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}
-          </span>
+          {isModuleAllowed(currentStaff.roleKey, 'pos') && (
+            <span className="subnav-meta" style={{ fontSize: 11.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
+              {TODAY_DISPLAY} · {cashShift.checksCount} {lang === 'ru' ? 'чеков' : 'чек'}
+            </span>
+          )}
         </div>
 
         <main className="rcrm-workspace">{children}</main>
@@ -588,25 +604,27 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ width: '100%' }}
-                  onClick={() => {
-                    const next = !hardwareSettings.mutePrintSounds;
-                    updateHardwareSettings({ mutePrintSounds: next });
-                    notify(next ? (lang === 'ru' ? 'Звук печати отключён' : 'Басуу үнү өчүрүлдү') : (lang === 'ru' ? 'Звук печати включён' : 'Басуу үнү күйгүзүлдү'));
-                  }}
-                >
-                  {hardwareSettings.mutePrintSounds ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                  {hardwareSettings.mutePrintSounds
-                    ? lang === 'ru'
-                      ? 'Звук чеков: ВЫКЛ (нажмите чтобы вкл.)'
-                      : 'Чек үнү: ӨЧҮК'
-                    : lang === 'ru'
-                    ? 'Отключить звук печати чеков'
-                    : 'Чек басуу үнүн өчүрүү'}
-                </button>
+                {canUseSoundToggle && (
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ width: '100%' }}
+                    onClick={() => {
+                      const next = !hardwareSettings.mutePrintSounds;
+                      updateHardwareSettings({ mutePrintSounds: next });
+                      notify(next ? (lang === 'ru' ? 'Звук печати отключён' : 'Басуу үнү өчүрүлдү') : (lang === 'ru' ? 'Звук печати включён' : 'Басуу үнү күйгүзүлдү'));
+                    }}
+                  >
+                    {hardwareSettings.mutePrintSounds ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                    {hardwareSettings.mutePrintSounds
+                      ? lang === 'ru'
+                        ? 'Звук чеков: ВЫКЛ (нажмите чтобы вкл.)'
+                        : 'Чек үнү: ӨЧҮК'
+                      : lang === 'ru'
+                      ? 'Отключить звук печати чеков'
+                      : 'Чек басуу үнүн өчүрүү'}
+                  </button>
+                )}
 
                 {canInstall && !isInstalled && (
                   <button
